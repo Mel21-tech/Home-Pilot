@@ -14,7 +14,7 @@ export const WIDGET_META: Record<WidgetKind, { title: string; module: string; ro
   notifications: { title: 'Notifications', module: 'Notifications', route: '/notifications' },
   goals: { title: 'Objectifs', module: 'Espace personnel', route: '/espace/personnel' },
   activities: { title: 'Activités', module: 'Sports et activités', route: '/espace/activites' },
-  reminders: { title: 'Rappels', module: 'Administration', route: '/espace/administration' },
+  reminders: { title: 'Rappels & échéances', module: 'Administration', route: '/espace/administration' },
 };
 
 const DEFAULT_WIDGETS: WidgetItem[] = [
@@ -22,7 +22,9 @@ const DEFAULT_WIDGETS: WidgetItem[] = [
   { id: 'w-events', kind: 'events', size: 's' },
   { id: 'w-tasks', kind: 'tasks', size: 's' },
   { id: 'w-expenses', kind: 'expenses', size: 's' },
-  { id: 'w-notifs', kind: 'notifications', size: 's' },
+  { id: 'w-reminders', kind: 'reminders', size: 's' },
+  { id: 'w-goals', kind: 'goals', size: 's' },
+  { id: 'w-activities', kind: 'activities', size: 's' },
 ];
 
 export interface UserPrefs {

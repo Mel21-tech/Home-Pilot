@@ -1,6 +1,7 @@
 -- =====================================================================
 -- Home Pilot — schéma de base (Phase 1 → fondations pour la Phase 2)
 -- À exécuter dans Supabase : SQL Editor > New query > Run
+-- Peut être relancé sans erreur (idempotent).
 -- =====================================================================
 
 -- Profils (1 par compte)
@@ -51,19 +52,27 @@ language sql security definer stable as $$
 $$;
 
 -- profils : je modifie le mien, je vois ceux des membres de mes foyers
+drop policy if exists "profil: lecture" on public.profiles;
 create policy "profil: lecture" on public.profiles for select using (
   id = auth.uid() or exists (
     select 1 from public.household_members a join public.household_members b using (household_id)
     where a.user_id = auth.uid() and b.user_id = profiles.id)
 );
+drop policy if exists "profil: écriture" on public.profiles;
 create policy "profil: écriture" on public.profiles for insert with check (id = auth.uid());
+drop policy if exists "profil: mise à jour" on public.profiles;
 create policy "profil: mise à jour" on public.profiles for update using (id = auth.uid());
 
+drop policy if exists "foyer: lecture" on public.households;
 create policy "foyer: lecture" on public.households for select using (public.is_member(id));
+drop policy if exists "foyer: création" on public.households;
 create policy "foyer: création" on public.households for insert with check (created_by = auth.uid());
+drop policy if exists "membres: lecture" on public.household_members;
 create policy "membres: lecture" on public.household_members for select using (public.is_member(household_id));
+drop policy if exists "membres: rejoindre son foyer" on public.household_members;
 create policy "membres: rejoindre son foyer" on public.household_members for insert with check (user_id = auth.uid());
 
+drop policy if exists "dashboard: perso" on public.dashboard_layouts;
 create policy "dashboard: perso" on public.dashboard_layouts for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- Stockage : bucket privé « documents » (Phase 2) et public « avatars »

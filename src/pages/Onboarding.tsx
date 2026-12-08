@@ -45,7 +45,8 @@ export function DataError({ message }: { message?: string }) {
     <div className="onboard">
       <div className="card onboard__card">
         <h2 className="display" style={{ margin: 0 }}>Connexion aux données impossible</h2>
-        {missing ? <p className="muted">La base n’est pas à jour : exécutez <strong>supabase/migrations/002_phase2.sql</strong> dans Supabase (SQL Editor → Run), puis réessayez.</p> : <p className="muted">{message}</p>}
+        {missing && <p className="muted">La base n’est peut-être pas à jour : exécutez <strong>supabase/migrations/002_phase2.sql</strong> dans Supabase (SQL Editor → Run), puis réessayez.</p>}
+        <p className="info-box" style={{ margin: 0 }}>Détail technique : {message || 'inconnu'}</p>
         <button className="btn btn-gold" onClick={() => load()}>Réessayer</button>
       </div>
     </div>

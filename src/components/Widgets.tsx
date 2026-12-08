@@ -3,43 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from '../lib/auth';
 import { usePrefs, useUserPrefs, WIDGET_META, type WidgetItem, type WidgetKind, type WidgetSize } from '../lib/prefs';
+import { WidgetContent } from './WidgetContent';
 
 const SIZES: WidgetSize[] = ['s', 'm', 'l'];
 const SIZE_LABEL: Record<WidgetSize, string> = { s: 'Petit', m: 'Moyen', l: 'Large' };
-
-function greeting() {
-  const h = new Date().getHours();
-  return h < 6 ? 'Bonne nuit' : h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir';
-}
-
-function WidgetBody({ kind }: { kind: WidgetKind }) {
-  const { user } = useAuth();
-  if (kind === 'today') {
-    const d = new Date();
-    return (
-      <div className="w-today">
-        <p className="w-today__date">{d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-        <h3 className="display w-today__hello">{greeting()}, <span className="gold-text">{user?.name}</span>.</h3>
-        <p className="muted">Votre journée s’affichera ici dès que le calendrier, les tâches et les finances seront actifs (Phase 2). Le programme quotidien proposé par l’assistant arrivera en Phase 3.</p>
-      </div>
-    );
-  }
-  const empty: Record<Exclude<WidgetKind, 'today'>, string> = {
-    events: 'Aucun événement à venir.',
-    tasks: 'Aucune tâche urgente.',
-    expenses: 'Aucune dépense programmée.',
-    notifications: 'Vous êtes à jour.',
-    goals: 'Aucun objectif défini.',
-    activities: 'Aucune activité enregistrée.',
-    reminders: 'Aucun rappel.',
-  };
-  return (
-    <div className="w-empty">
-      <p>{empty[kind]}</p>
-      <span className="pill">Module en Phase {kind === 'notifications' ? 3 : 2}</span>
-    </div>
-  );
-}
 
 export function WidgetBoard() {
   const { user } = useAuth();
@@ -109,7 +76,7 @@ export function WidgetBoard() {
                 <span className="eyebrow">{WIDGET_META[w.kind].title}</span>
                 {!edit && WIDGET_META[w.kind].route !== '/' && <span className="widget__go">→</span>}
               </header>
-              <WidgetBody kind={w.kind} />
+              <WidgetContent kind={w.kind} />
               {edit && (
                 <div className="widget__tools" onClick={(e) => e.stopPropagation()}>
                   <button title="Avant" onClick={() => move(w.id, -1)}>←</button>

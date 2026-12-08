@@ -113,7 +113,7 @@ a { color: var(--champagne); text-decoration: none; }
 
 /* Inputs */
 .field { display: flex; flex-direction: column; gap: 6px; }
-.field label { font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); }
+.field > label { font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); }
 .input {
   height: 48px; padding: 0 16px; border-radius: var(--radius-md);
   border: 1px solid var(--line); background: rgba(5, 8, 16, 0.5); outline: none;

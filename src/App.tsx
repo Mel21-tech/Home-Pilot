@@ -1,19 +1,44 @@
-import { useEffect } from 'react';
-import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { HashRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from './lib/auth';
+import { useData } from './lib/data';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
-import { Classic, Missing, ModulePage, Settings, SimpleModule } from './pages/Pages';
+import Onboarding, { DataError } from './pages/Onboarding';
+import { Classic, Missing, Settings, SimpleModule, Trash } from './pages/Pages';
 import { AppShell } from './components/AppShell';
 import { LogoMark } from './brand/Logo';
 import './app.css';
+import './modules.css';
+
+const Calendar = lazy(() => import('./modules/Calendar'));
+const Finance = lazy(() => import('./modules/Finance'));
+const Admin = lazy(() => import('./modules/Admin'));
+const Vehicles = lazy(() => import('./modules/Vehicles'));
+const Activities = lazy(() => import('./modules/Activities'));
+const Travel = lazy(() => import('./modules/Travel'));
+const Projects = lazy(() => import('./modules/Projects'));
+const Personal = lazy(() => import('./modules/Personal'));
+const Living = lazy(() => import('./modules/Home').then((m) => ({ default: m.LivingPage })));
+const Kitchen = lazy(() => import('./modules/Home').then((m) => ({ default: m.KitchenPage })));
+
+/** Espace de la maison → module. */
+const SPACES: Record<string, ReactNode> = {
+  calendrier: <Calendar />, quotidien: <Living />, cuisine: <Kitchen />, administration: <Admin />,
+  vehicules: <Vehicles />, activites: <Activities />, vacances: <Travel />, personnel: <Personal />,
+};
+function Space() { const { slug = '' } = useParams(); return <>{SPACES[slug] ?? <Missing />}</>; }
+
+const Boot = () => <div className="boot"><LogoMark size={72} animate /></div>;
 
 export default function App() {
   const { user, ready, init } = useAuth();
+  const { status, error, load, reset } = useData();
   useEffect(() => { init(); }, [init]);
+  useEffect(() => { if (user) load(); else reset(); }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!ready) return <div className="boot"><LogoMark size={72} animate /></div>;
+  if (!ready) return <Boot />;
 
   return (
     <HashRouter>
@@ -22,6 +47,12 @@ export default function App() {
           <motion.div key="login" exit={{ opacity: 0, scale: 1.03, filter: 'blur(6px)' }} transition={{ duration: 0.6 }}>
             <Login />
           </motion.div>
+        ) : status === 'no-household' ? (
+          <motion.div key="onboard" initial={{ opacity: 0 }} animate={{ opacity: 1 }}><Onboarding /></motion.div>
+        ) : status === 'error' ? (
+          <DataError key="err" message={error} />
+        ) : status !== 'ready' ? (
+          <Boot key="boot" />
         ) : (
           <motion.div key="app" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8 }}>
             <AppShell>
@@ -40,15 +71,19 @@ function AnimatedRoutes() {
   return (
     <AnimatePresence mode="wait">
       <motion.div key={loc.pathname} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
-      <Routes location={loc}>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/classique" element={<Classic />} />
-        <Route path="/espace/:slug" element={<ModulePage />} />
-        <Route path="/finances" element={<SimpleModule eyebrow="Finances" title="Budget & dépenses" phase={2} features={['Revenus et dépenses (saisie manuelle)', 'Dépenses communes / personnelles', 'Loyers, factures, abonnements', 'Répartition et remboursements au choix', 'Budgets mensuels', 'Objectifs d’épargne', 'Prévision de fin de mois', 'Graphiques et alertes de dépassement', 'Confirmation des actions importantes']} />} />
-        <Route path="/notifications" element={<SimpleModule eyebrow="Centre de notifications" title="Notifications" phase={3} features={['Finances, calendrier, maison, messages, tâches, projets', 'Lu / archivé / filtres / recherche', 'Boîte « À traiter » et priorités', 'Préférences par utilisateur (fréquence, moment, canal)', 'In-app, push et e-mail si configurés']} />} />
-        <Route path="/reglages" element={<Settings />} />
-        <Route path="*" element={<Missing />} />
-      </Routes>
+        <Suspense fallback={<Boot />}>
+          <Routes location={loc}>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/classique" element={<Classic />} />
+            <Route path="/espace/:slug" element={<Space />} />
+            <Route path="/finances" element={<Finance />} />
+            <Route path="/projets" element={<Projects />} />
+            <Route path="/notifications" element={<SimpleModule eyebrow="Centre de notifications" title="Notifications" phase={3} features={['Finances, calendrier, maison, messages, tâches, projets', 'Lu / archivé / filtres / recherche', 'Boîte « À traiter » et priorités', 'Préférences par utilisateur (fréquence, moment, canal)', 'In-app, push et e-mail si configurés']} />} />
+            <Route path="/reglages" element={<Settings />} />
+            <Route path="/corbeille" element={<Trash />} />
+            <Route path="*" element={<Missing />} />
+          </Routes>
+        </Suspense>
       </motion.div>
     </AnimatePresence>
   );

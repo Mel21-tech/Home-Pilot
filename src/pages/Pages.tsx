@@ -1,47 +1,12 @@
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { ZONES, zoneByRoute } from '../config/zones';
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ZONES } from '../config/zones';
 import { useAuth } from '../lib/auth';
+import { db, useData, useMembers, memberName, type Item } from '../lib/data';
 import { usePrefs, useUserPrefs, WIDGET_META } from '../lib/prefs';
 import { Avatar } from '../components/Avatar';
-import { useRef } from 'react';
-
-const ease = [0.22, 1, 0.36, 1] as const;
-
-/** Page d'un espace : présente le module et ses fonctionnalités (développées en Phase 2). */
-export function ModulePage() {
-  const { slug = '' } = useParams();
-  const z = zoneByRoute(slug);
-  const nav = useNavigate();
-  if (!z) return <Missing />;
-  return (
-    <div className="page">
-      <button className="link" onClick={() => nav('/')}>← Retour à la maison</button>
-      <motion.header className="page__hero" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease }}>
-        <span className="eyebrow">{z.label}</span>
-        <h1 className="display">{z.module}</h1>
-        <p className="muted page__lead">{z.tagline}</p>
-      </motion.header>
-      <div className="card notice">
-        <span className="pill"><i className="dot dot--warn" />Phase {z.phase}</span>
-        <p>Cet espace est relié à la maison et à la navigation. Ses fonctionnalités sont développées en Phase {z.phase} avec une vraie base de données — rien n’est simulé ici.</p>
-      </div>
-      <h2 className="eyebrow" style={{ margin: '36px 0 14px' }}>Fonctionnalités prévues</h2>
-      <div className="feature-grid">
-        {z.features.map((f, i) => (
-          <motion.div key={f} className="card feature" initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05, duration: 0.6, ease }}>
-            <span className="feature__n">{String(i + 1).padStart(2, '0')}</span>
-            <span>{f}</span>
-          </motion.div>
-        ))}
-      </div>
-      <h2 className="eyebrow" style={{ margin: '40px 0 14px' }}>Autres espaces</h2>
-      <div className="chips">
-        {ZONES.filter((o) => o.id !== z.id).map((o) => <Link key={o.id} to={o.route} className="pill chip">{o.label} · {o.module}</Link>)}
-      </div>
-    </div>
-  );
-}
+import { WidgetContent } from '../components/WidgetContent';
+import { confirmDialog, Empty, run, toast } from '../components/ui';
 
 /** Tableau de bord classique, sans la maison 3D. */
 export function Classic() {
@@ -58,16 +23,16 @@ export function Classic() {
         <div className="card classic__list">
           {ZONES.map((z) => (
             <Link key={z.id} to={z.route} className="classic__row">
-              <div><strong>{z.module}</strong><small>{z.label}</small></div>
-              <span className="pill">Phase {z.phase}</span>
+              <div><strong>{z.module}</strong><small>{z.label}</small></div><span className="widget__go">→</span>
             </Link>
           ))}
-          <Link to="/finances" className="classic__row"><div><strong>Finances</strong><small>Budget, dépenses, épargne</small></div><span className="pill">Phase 2</span></Link>
+          <Link to="/finances" className="classic__row"><div><strong>Finances</strong><small>Budget, dépenses, épargne</small></div><span className="widget__go">→</span></Link>
+          <Link to="/projets" className="classic__row"><div><strong>Projets</strong><small>Projets à long terme</small></div><span className="widget__go">→</span></Link>
           <Link to="/notifications" className="classic__row"><div><strong>Notifications</strong><small>Centre de notifications</small></div><span className="pill">Phase 3</span></Link>
         </div>
         <div className="classic__widgets">
           {widgets.filter((w) => !w.hidden).map((w) => (
-            <div key={w.id} className="card classic__w"><span className="eyebrow">{WIDGET_META[w.kind].title}</span><p className="muted">Aucune donnée pour l’instant.</p></div>
+            <div key={w.id} className="card classic__w"><span className="eyebrow">{WIDGET_META[w.kind].title}</span><WidgetContent kind={w.kind} /></div>
           ))}
         </div>
       </div>
@@ -89,7 +54,7 @@ export function SimpleModule({ title, eyebrow, phase, features }: { title: strin
 
 const COLORS = ['#e2c497', '#8fb8ff', '#c9a0dc', '#8fc9a7', '#e8a07a', '#f0f0f0'];
 
-/** Profil + personnalisation (fonctionnel, persistant par utilisateur). */
+/** Profil, maison partagée, personnalisation (persistant par utilisateur). */
 export function Settings() {
   const { user, updateProfile, mode } = useAuth();
   const prefs = useUserPrefs(user?.id);
@@ -128,6 +93,8 @@ export function Settings() {
           <p className="muted" style={{ fontSize: '0.8rem' }}>{mode === 'local' ? 'Mode local : profil enregistré dans ce navigateur uniquement.' : 'Profil synchronisé.'}</p>
         </section>
 
+        <HouseholdBlock />
+
         <section className="card settings__block">
           <h3 className="eyebrow">Affichage</h3>
           <Seg label="Thème" value={prefs.theme} options={[['dark', 'Sombre'], ['light', 'Clair']]} onChange={(v) => set({ theme: v as 'dark' | 'light' })} />
@@ -136,9 +103,66 @@ export function Settings() {
           <div className="field"><label>Taille du texte — {Math.round(prefs.textScale * 100)} %</label>
             <input type="range" min={0.85} max={1.3} step={0.05} value={prefs.textScale} onChange={(e) => set({ textScale: Number(e.target.value) })} />
           </div>
-          <p className="muted" style={{ fontSize: '0.8rem' }}>Palettes, fonds d’écran, icônes et profils d’affichage : Phase 2.</p>
+        </section>
+
+        <section className="card settings__block">
+          <h3 className="eyebrow">Données</h3>
+          <p className="muted" style={{ margin: 0 }}>Tout ce que vous supprimez part d’abord dans la corbeille et peut être restauré.</p>
+          <Link className="btn" to="/corbeille">Ouvrir la corbeille</Link>
         </section>
       </div>
+    </div>
+  );
+}
+
+function HouseholdBlock() {
+  const { household, renameHousehold, regenerateCode } = useData();
+  const { mode } = useAuth();
+  const members = useMembers();
+  if (!household) return null;
+  return (
+    <section className="card settings__block">
+      <h3 className="eyebrow">Maison partagée</h3>
+      <div className="field"><label>Nom</label><input className="input" defaultValue={household.name} disabled={mode === 'local'} onBlur={(e) => e.target.value.trim() && e.target.value !== household.name && run(renameHousehold(e.target.value.trim()), 'Nom enregistré')} /></div>
+      {mode === 'local' ? <p className="muted" style={{ margin: 0 }}>Le partage nécessite Supabase (mode local actif).</p> : <>
+        <div className="field"><label>Code d’invitation</label>
+          <div className="inline"><span className="code">{household.invite_code}</span>
+            <button className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(household.invite_code).then(() => toast('Code copié'), () => toast('Copie impossible', 'err'))}>Copier</button>
+            <button className="btn btn-sm" onClick={async () => { if (await confirmDialog({ title: 'Changer le code ?', message: 'L’ancien code ne fonctionnera plus. Les membres actuels restent dans la maison.', confirm: 'Changer' })) run(regenerateCode(), 'Nouveau code généré'); }}>Nouveau code</button>
+          </div>
+          <small className="muted">Votre partenaire crée son compte, choisit « J’ai un code » et saisit ce code.</small>
+        </div>
+      </>}
+      <div className="field"><label>Membres ({members.length})</label>
+        <div className="list">{members.map((m) => <div key={m.id} className="li"><Avatar user={m} size={32} /><div className="li__main"><strong>{m.name}</strong><small>{m.role === 'owner' ? 'Créateur' : 'Membre'} · {m.status}</small></div></div>)}</div>
+      </div>
+    </section>
+  );
+}
+
+const KIND_LABEL: Record<string, string> = { event: 'Événement', task: 'Tâche', transaction: 'Opération', recurring: 'Paiement récurrent', budget: 'Budget', saving: 'Épargne', document: 'Document', folder: 'Dossier', procedure: 'Démarche', vehicle: 'Véhicule', vehicle_event: 'Intervention', activity: 'Activité', session: 'Séance', trip: 'Voyage', project: 'Projet', goal: 'Objectif', habit: 'Habitude', reminder: 'Rappel', shopping: 'Course', stock: 'Stock', note: 'Note', comment: 'Commentaire', availability: 'Indisponibilité' };
+const titleOf = (i: Item) => { const d = i.data as Record<string, unknown>; return String(d.title ?? d.name ?? d.label ?? d.destination ?? d.description ?? d.category ?? d.body ?? '—'); };
+
+/** Corbeille : protection contre les suppressions accidentelles. */
+export function Trash() {
+  const [list, setList] = useState<Item[] | null>(null);
+  const members = useMembers();
+  const reload = () => db.trash().then(setList);
+  useEffect(() => { reload(); }, []);
+  return (
+    <div className="page">
+      <header className="page__hero"><span className="eyebrow">Réglages</span><h1 className="display">Corbeille</h1><p className="muted page__lead">Restaurez un élément supprimé par erreur.</p></header>
+      <section className="card panel">
+        {!list ? <p className="muted">Chargement…</p> : list.length ? <div className="list">{list.map((i) => (
+          <div key={i.id} className="li">
+            <div className="li__main"><strong>{titleOf(i)}</strong><small>{KIND_LABEL[i.kind] ?? i.kind} · supprimé le {new Date(i.deleted_at!).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })} · créé par {memberName(members, i.owner_id)}</small></div>
+            <div className="li__side">
+              <button className="btn btn-sm" onClick={async () => { await run(db.restore(i), 'Restauré'); reload(); }}>Restaurer</button>
+              <button className="btn btn-sm btn-ghost danger-text" onClick={async () => { if (await confirmDialog({ title: 'Supprimer définitivement ?', message: 'Cette action est irréversible.', confirm: 'Supprimer', danger: true })) { await run(db.purge(i)); reload(); } }}>Définitivement</button>
+            </div>
+          </div>
+        ))}</div> : <Empty title="La corbeille est vide" />}
+      </section>
     </div>
   );
 }

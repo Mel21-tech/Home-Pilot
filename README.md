@@ -30,6 +30,12 @@ src/
 supabase/ schema.sql, functions/assistant
 ```
 
+## Phase 2 — mise à jour de la base
+Après la mise à jour du code, exécuter **une fois** `supabase/migrations/002_phase2.sql` dans Supabase (SQL Editor → New query → Run). Le script peut être relancé sans risque.
+Il ajoute : le foyer partagé avec code d'invitation, la table `items` (données de tous les modules, protégées par RLS), l'historique automatique, la corbeille, le stockage des fichiers et la synchronisation en temps réel.
+
+Pour inviter son/sa partenaire : Réglages → Maison partagée → copier le code. L'autre personne crée son compte, choisit « J'ai un code » et le saisit.
+
 ## Lancer en local (Windows)
 1. Installer **Node.js 20+** (nodejs.org, version LTS).
 2. Dans le dossier du projet : `npm install` puis `npm run dev`.
@@ -56,4 +62,6 @@ Sources conseillées : Sketchfab (licence CC-BY ou achat), Poly Haven, ou une co
 ## État de la Phase 1
 **Fonctionne** : identité et logo, page de connexion animée, inscription/connexion/déconnexion, photo de profil, villa 3D (8 espaces animés au survol et au toucher, avec navigation), parallaxe et caméra cinématique, tableau de bord avec widgets (ajouter, supprimer, déplacer, redimensionner, masquer) propre à chaque utilisateur, vue classique, réglages (thème, animations, qualité 3D, taille du texte, couleur, statut), PWA installable, respect de « réduire les animations ».
 
-**Pas encore développé (affiché honnêtement « Phase 2/3 »)** : contenus des modules, assistant IA, notifications, recherche, automatisations, hors-connexion des données, sauvegardes.
+**Phase 2 (fait)** : foyer partagé + code d'invitation, calendrier (mois/semaine/agenda, récurrence, participants, présence, commentaires, réactions, historique, conflits, disponibilités, créneaux communs), tâches ménagères (attribution, récurrence, suivi, répartition), réparations & entretien, liste de courses temps réel, stocks, finances (dépenses/revenus, répartition au choix, remboursements, récurrents, budgets + alertes, épargne, prévision, graphiques, dépenses inhabituelles, confirmations), documents (dossiers, classement automatique, favoris, aperçu, versions, expirations, liens), démarches, véhicules (carnet, échéances, coûts → finances), activités (séances, objectifs, progrès), vacances (idées → voyages, photos, lieux, infos, budget), projets (étapes, sous-tâches, budget, documents, photos), objectifs, habitudes & défis, rappels, notes privées, corbeille.
+
+**Pas encore développé** : messagerie, assistant IA, notifications push/e-mail, recherche globale, automatisations (Phase 3) ; hors-connexion des données, sauvegardes (Phase 4).

@@ -40,7 +40,7 @@ export default function HouseScene({ onOpen, motion = 'full', quality = 'auto' }
       gl={{ antialias: false, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
       camera={{ fov: 32, near: 0.5, far: 300, position: [30, 40, 70] }}
       onPointerMissed={() => setActive(null)}
-      style={{ touchAction: 'none' }}
+      style={{ touchAction: coarse ? 'pan-y' : 'none' }}
     >
       <MotionCtx.Provider value={motionFactor}>
         <color attach="background" args={['#05070d']} />
@@ -152,6 +152,7 @@ function CameraRig({ intro, coarse }: { intro: boolean; coarse: boolean }) {
     <fog attach="fog" args={['#070b16', dist * 1.0, dist * 2.6]} />
     <OrbitControls
       ref={controls} target={TARGET} enablePan={false} enableDamping dampingFactor={0.06}
+      enableZoom={false} enableRotate={!coarse}
       minDistance={dist * 0.45} maxDistance={dist * 1.25}
       minPolarAngle={0.55} maxPolarAngle={1.2}
       minAzimuthAngle={-0.25} maxAzimuthAngle={1.05}

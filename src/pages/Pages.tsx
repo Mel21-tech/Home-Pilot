@@ -6,7 +6,8 @@ import { db, useData, useMembers, memberName, type Item } from '../lib/data';
 import { usePrefs, useUserPrefs, WIDGET_META } from '../lib/prefs';
 import { Avatar } from '../components/Avatar';
 import { WidgetContent } from '../components/WidgetContent';
-import { confirmDialog, Empty, run, toast } from '../components/ui';
+import { confirmDialog, Empty, Modal, run, toast } from '../components/ui';
+import { supabase } from '../lib/supabase';
 
 /** Tableau de bord classique, sans la maison 3D. */
 export function Classic() {
@@ -105,6 +106,9 @@ export function Settings() {
           </div>
         </section>
 
+        <BackupsBlock />
+        <SecurityBlock />
+
         <section className="card settings__block">
           <h3 className="eyebrow">Données</h3>
           <p className="muted" style={{ margin: 0 }}>Tout ce que vous supprimez part d’abord dans la corbeille et peut être restauré.</p>
@@ -177,4 +181,69 @@ function Seg({ label, value, options, onChange }: { label: string; value: string
 
 export function Missing() {
   return <div className="page"><h1 className="display">Page introuvable</h1><Link to="/">Retour à la maison</Link></div>;
+}
+
+/* ---------------- Sauvegardes ---------------- */
+interface Backup { id: number; created_at: string; kind: 'auto' | 'manual'; item_count: number }
+function BackupsBlock() {
+  const { household, load } = useData();
+  const [list, setList] = useState<Backup[] | null>(null);
+  const [open, setOpen] = useState<Backup | null>(null);
+  const refresh = () => { if (supabase && household) supabase.rpc('list_backups', { p_household: household.id }).then(({ data, error }) => setList(error ? [] : (data as Backup[]))); };
+  useEffect(refresh, [household?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!supabase) return <section className="card settings__block"><h3 className="eyebrow">Sauvegardes</h3><p className="muted" style={{ margin: 0 }}>Les sauvegardes automatiques nécessitent Supabase (mode local actif).</p></section>;
+  const full = async (b: Backup) => {
+    if (!(await confirmDialog({ title: 'Restaurer toute la maison ?', message: `Les données reviendront à leur état du ${new Date(b.created_at).toLocaleString('fr-FR')}. L’état actuel est sauvegardé juste avant, et les éléments créés depuis partent dans la corbeille.`, confirm: 'Restaurer', danger: true }))) return;
+    const { error } = await supabase!.rpc('restore_full', { p_backup: b.id });
+    if (error) toast(error.message, 'err'); else { toast('Restauration effectuée'); await load(); refresh(); }
+  };
+  return (
+    <section className="card settings__block">
+      <h3 className="eyebrow">Sauvegardes</h3>
+      <p className="muted" style={{ margin: 0 }}>Une sauvegarde automatique est faite chaque nuit (conservée 30 jours).</p>
+      <button className="btn" onClick={async () => { const { error } = await supabase!.rpc('backup_now', { p_household: household!.id }); if (error) toast(error.message, 'err'); else { toast('Sauvegarde créée'); refresh(); } }}>Sauvegarder maintenant</button>
+      {list === null ? <p className="muted">Chargement…</p> : list.length ? <div className="list">{list.slice(0, 12).map((b) => (
+        <div key={b.id} className="li"><div className="li__main"><strong>{new Date(b.created_at).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}</strong><small>{b.kind === 'auto' ? 'Automatique' : 'Manuelle'} · {b.item_count} éléments</small></div>
+          <div className="li__side"><button className="btn btn-sm" onClick={() => setOpen(b)}>Parcourir</button><button className="btn btn-sm btn-ghost danger-text" onClick={() => full(b)}>Tout restaurer</button></div></div>
+      ))}</div> : <p className="muted" style={{ margin: 0 }}>Aucune sauvegarde pour l’instant{list ? '' : ''}. Si la liste reste vide après une nuit, vérifiez que le script 003 a bien été exécuté (pg_cron).</p>}
+      {open && <BackupBrowser backup={open} onClose={() => setOpen(null)} />}
+    </section>
+  );
+}
+
+function BackupBrowser({ backup, onClose }: { backup: Backup; onClose: () => void }) {
+  const [items, setItems] = useState<Item[] | null>(null);
+  const [q, setQ] = useState('');
+  const live = useData((s) => s.items);
+  useEffect(() => { supabase!.rpc('backup_items', { p_backup: backup.id }).then(({ data }) => setItems((data as Item[]) ?? [])); }, [backup.id]);
+  const list = (items ?? []).filter((i) => KIND_LABEL[i.kind] && (!q || titleOf(i).toLowerCase().includes(q.toLowerCase())));
+  return (
+    <Modal open onClose={onClose} wide title={`Sauvegarde du ${new Date(backup.created_at).toLocaleDateString('fr-FR')}`}>
+      <input className="input" placeholder="Rechercher un élément…" value={q} onChange={(e) => setQ(e.target.value)} style={{ gridColumn: '1 / -1' }} />
+      {!items ? <p className="muted">Chargement…</p> : <div className="list">{list.slice(0, 200).map((i) => {
+        const cur = live[i.id];
+        const same = cur && JSON.stringify(cur.data) === JSON.stringify(i.data);
+        return (
+          <div key={i.id} className="li"><div className="li__main"><strong>{titleOf(i)}</strong><small>{KIND_LABEL[i.kind]} · {!cur ? 'supprimé ou absent aujourd’hui' : same ? 'identique à aujourd’hui' : 'modifié depuis'}</small></div>
+            {!same && <button className="btn btn-sm" onClick={async () => { const { error } = await supabase!.rpc('restore_item', { p_backup: backup.id, p_item: i.id }); if (error) toast(error.message, 'err'); else toast('Élément restauré'); }}>Restaurer</button>}</div>
+        );
+      })}</div>}
+    </Modal>
+  );
+}
+
+/* ---------------- Sécurité ---------------- */
+function SecurityBlock() {
+  const { mode, changePassword, signOutEverywhere, user } = useAuth();
+  const [pw, setPw] = useState('');
+  return (
+    <section className="card settings__block">
+      <h3 className="eyebrow">Sécurité</h3>
+      {mode === 'local' ? <p className="muted" style={{ margin: 0 }}>Mode local : configurez Supabase pour une authentification sécurisée.</p> : <>
+        <div className="field"><label>Nouveau mot de passe</label><div className="inline"><input className="input" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /><button className="btn" onClick={async () => { await run(changePassword(pw), 'Mot de passe modifié'); setPw(''); }}>Changer</button></div></div>
+        <p className="muted" style={{ margin: 0, fontSize: '0.82rem' }}>Connecté en tant que {user?.email}. Vos données sont protégées par des règles d’accès côté serveur : chaque membre ne voit que ce qui est partagé avec lui.</p>
+        <button className="btn btn-ghost danger-text" onClick={async () => { if (await confirmDialog({ title: 'Se déconnecter de tous les appareils ?', confirm: 'Déconnecter partout', danger: true })) signOutEverywhere(); }}>Se déconnecter de tous les appareils</button>
+      </>}
+    </section>
+  );
 }

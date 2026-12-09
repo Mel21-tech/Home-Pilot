@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mats, stripeBallTexture, footballTexture } from '../materials';
 import { Bx, B, Cyl, RB } from '../prims';
 import { useZoneHover, useMotion } from '../Zone';
+import { LIGHT } from '../../world/Atmosphere';
 
 /* =========================== PISCINE =========================== */
 const waterVert = /* glsl */ `
@@ -60,7 +61,7 @@ export function PoolZone() {
     uniforms.uTime.value = t;
     uniforms.uAmp.value = THREE.MathUtils.damp(uniforms.uAmp.value, 0.02 + h * 0.05, 4, dt);
     uniforms.uGlow.value = h;
-    if (light.current) light.current.intensity = 6 + h * 10;
+    if (light.current) light.current.intensity = (6 + h * 10) * Math.max(LIGHT.k, 0.3);
     balls.current?.children.forEach((b, i) => {
       const [x, z, s] = ballSeeds[i];
       b.position.x = x + Math.sin(t * 0.3 + s) * (0.25 + h * 0.5);
@@ -146,7 +147,7 @@ export function GardenZone() {
     }
     if (mat.current) mat.current.scale.z = 0.25 + h * 0.75; // le tapis se déroule
     if (kb.current) kb.current.position.y = 0.06 + Math.max(0, Math.sin(t * 3)) * 0.12 * h;
-    if (spot.current) spot.current.intensity = 8 + h * 22;
+    if (spot.current) spot.current.intensity = (8 + h * 22) * LIGHT.k;
   });
 
   return (

@@ -5,6 +5,9 @@ import { mats, screenTexture } from '../materials';
 import { Bx, B, Cyl, RB } from '../prims';
 import { useZoneHover, useMotion } from '../Zone';
 import { F, H } from '../Villa';
+import { Fire } from '../../world/Fire';
+import { useWorld } from '../../world/store';
+import { LIGHT } from '../../world/Atmosphere';
 
 const y0 = F + 0.01; // niveau du sol intérieur
 
@@ -38,9 +41,10 @@ export function OfficeZone() {
 
   useFrame(({ clock }, dt) => {
     const h = hover.current, t = clock.elapsedTime * motion;
-    if (chair.current) chair.current.rotation.y = Math.PI + Math.sin(t * 0.4) * 0.04 + h * 0.55;
+    const seated = useWorld.getState().view === 'office';
+    if (chair.current) { chair.current.rotation.y = Math.PI + (seated ? 0 : Math.sin(t * 0.4) * 0.04 + h * 0.55); chair.current.position.z = THREE.MathUtils.damp(chair.current.position.z, seated ? -1.75 : -2.2, 3, dt); }
     if (screen.current) screen.current.emissiveIntensity = 0.08 + h * 1.4;
-    if (lamp.current) lamp.current.intensity = 4 + h * 8;
+    if (lamp.current) lamp.current.intensity = (4 + h * 8) * LIGHT.k;
     if (globe.current) globe.current.rotation.y += dt * (0.2 + h * 2.5) * motion;
     if (strip.current) strip.current.emissiveIntensity = 0.6 + h * 2.6;
   });
@@ -116,46 +120,24 @@ export function LivingZone() {
   const m = mats();
   const hover = useZoneHover();
   const motion = useMotion();
-  const fire = useRef<THREE.PointLight>(null);
-  const flames = useRef<THREE.Group>(null);
-  const tv = useRef<THREE.MeshStandardMaterial>(null);
   const ambient = useRef<THREE.MeshStandardMaterial>(null);
   const goldCushion = useMemo(() => new THREE.MeshStandardMaterial({ color: '#c99a5b', roughness: 0.8 }), []);
-  const flameMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffb35c', emissive: '#ff8a2a', emissiveIntensity: 4, toneMapped: false, transparent: true, opacity: 0.9 }), []);
 
   useFrame(({ clock }) => {
-    const h = hover.current, t = clock.elapsedTime * Math.max(motion, 0.15);
-    const flick = Math.sin(t * 11) * 0.3 + Math.sin(t * 17.3) * 0.2 + Math.sin(t * 5.1) * 0.25;
-    if (fire.current) fire.current.intensity = 5 + h * 6 + flick * 1.5;
-    flames.current?.children.forEach((f, i) => {
-      f.scale.y = 1 + Math.sin(t * (7 + i * 2.3) + i) * 0.25 + h * 0.4;
-      f.scale.x = 1 + Math.cos(t * (5 + i)) * 0.1;
-    });
-    if (tv.current) tv.current.emissiveIntensity = h * 0.9;
+    const h = hover.current; void clock; void motion;
     if (ambient.current) ambient.current.emissiveIntensity = 0.8 + h * 2.2;
   });
 
   return (
     <group>
       <Rug p={[2.2, -2]} s={[3.8, 3]} color="#3a3229" />
-      {/* cheminée encastrée dans le mur en pierre */}
-      <Bx x={[-0.6, -0.5]} y={[F + 0.35, F + 0.95]} z={[-3.0, -1.2]} m={m.black} />
-      <group ref={flames} position={[-0.48, F + 0.45, -2.1]}>
-        {[-0.5, -0.2, 0.1, 0.4].map((z, i) => (
-          <mesh key={i} position={[0, 0.15, z]} material={flameMat}>
-            <coneGeometry args={[0.08, 0.4, 8]} />
-          </mesh>
-        ))}
-      </group>
-      <pointLight ref={fire} position={[0.3, F + 0.8, -2.1]} color="#ff9b45" intensity={5} distance={7} decay={1.4} />
-      {/* TV au-dessus */}
-      <group position={[-0.58, F + 1.85, -2.1]} rotation={[0, Math.PI / 2, 0]}>
-        <B p={[0, 0, 0]} s={[1.7, 0.96, 0.04]} m={m.black} />
-        <mesh position={[0, 0, 0.022]}>
-          <planeGeometry args={[1.64, 0.9]} />
-          <meshStandardMaterial ref={tv} color="#05070d" emissive="#29406e" emissiveIntensity={0} roughness={0.2} />
-        </mesh>
-      </group>
+      {/* cheminée design encastrée : foyer en acier, vrai feu animé */}
+      <Bx x={[-0.6, -0.32]} y={[F, F + 0.95]} z={[-3.15, -1.05]} m={m.black} />
+      <Bx x={[-0.33, -0.31]} y={[F + 0.22, F + 0.9]} z={[-3.0, -1.2]} m={m.glass} cast={false} />
+      <Bx x={[-0.62, -0.28]} y={[F + 0.9, F + 0.96]} z={[-3.2, -1.0]} m={m.stoneLight} />
+      <Fire position={[-0.5, F + 0.24, -2.1]} rotationY={Math.PI / 2} width={1.55} />
+      {/* cadre où s'affiche le calendrier commun (widget intégré) */}
+      <B p={[-0.6, 2.12, -2.1]} s={[0.04, 1.37, 2.38]} m={m.frame} />
       {/* canapé d'angle */}
       <group position={[3.6, y0, -2.1]}>
         <RB p={[0, 0.22, 0]} s={[1.0, 0.44, 3.0]} m={m.fabric} r={0.08} />
@@ -207,7 +189,7 @@ export function KitchenZone() {
     const h = hover.current, t = clock.elapsedTime * motion;
     pend.current?.children.forEach((p, i) => { p.rotation.z = Math.sin(t * 1.4 + i) * 0.04 * h; });
     bulbs.emissiveIntensity = 1.5 + h * 3;
-    if (light.current) light.current.intensity = 4 + h * 8;
+    if (light.current) light.current.intensity = (4 + h * 8) * LIGHT.k;
   });
 
   return (
@@ -215,8 +197,13 @@ export function KitchenZone() {
       {/* linéaire du fond */}
       <B p={[8.4, y0 + 0.45, -4.65]} s={[4.4, 0.9, 0.65]} m={m.woodDark} />
       <B p={[8.4, y0 + 0.92, -4.65]} s={[4.44, 0.04, 0.68]} m={m.marble} />
-      <B p={[8.4, y0 + 1.5, -4.98]} s={[4.4, 1.1, 0.02]} m={m.marble} />
-      <B p={[8.4, y0 + 2.35, -4.78]} s={[4.4, 0.6, 0.4]} m={m.woodDark} />
+      <B p={[8.4, y0 + 1.27, -4.98]} s={[4.4, 0.66, 0.02]} m={m.marble} />
+      {/* meubles hauts : chaque porte porte un widget (catégories, à faire, terminées) */}
+      <B p={[8.4, 2.05, -4.79]} s={[3.5, 0.84, 0.38]} m={m.woodDark} />
+      <B p={[8.4, 2.68, -4.79]} s={[3.5, 0.42, 0.38]} m={m.woodDark} />
+      {[7.3, 8.4, 9.5].map((x) => <B key={x} p={[x, 2.05, -4.595]} s={[1.02, 0.82, 0.02]} m={m.woodLight} />)}
+      {[7.3, 8.4, 9.5].map((x) => <B key={'h' + x} p={[x, 1.6, -4.57]} s={[0.5, 0.012, 0.02]} m={m.brass} />)}
+      <B p={[8.4, 1.63, -4.7]} s={[3.4, 0.015, 0.2]} m={m.warmLight} cast={false} />
       <B p={[7.6, y0 + 0.95, -4.6]} s={[0.6, 0.02, 0.4]} m={m.black} />
       <Cyl p={[9.4, y0 + 1.1, -4.85]} r={0.02} h={0.35} m={m.brass} />
       {/* colonnes (frigo, four) */}
@@ -263,8 +250,8 @@ export function EntranceZone() {
   const halo = useRef<THREE.MeshStandardMaterial>(null);
   useFrame(() => {
     const h = hover.current;
-    if (door.current) door.current.rotation.y = h * 1.1;
-    if (light.current) light.current.intensity = 3 + h * 7;
+    if (door.current) door.current.rotation.y = Math.max(h, useWorld.getState().door) * 1.25;
+    if (light.current) light.current.intensity = (3 + h * 7) * LIGHT.k;
     if (halo.current) halo.current.emissiveIntensity = 1 + h * 3;
   });
   const steps = Array.from({ length: 13 }, (_, i) => i);
@@ -309,7 +296,7 @@ export function BedroomZone() {
   useFrame(({ clock }) => {
     const h = hover.current, t = clock.elapsedTime * motion;
     lamps.emissiveIntensity = 1 + h * 3;
-    if (light.current) light.current.intensity = 3 + h * 7;
+    if (light.current) light.current.intensity = (3 + h * 7) * LIGHT.k;
     if (curtain.current) curtain.current.rotation.y = Math.sin(t * 0.9) * 0.03 + h * 0.12;
   });
   return (
@@ -335,6 +322,9 @@ export function BedroomZone() {
       {/* dressing */}
       <B p={[-15.7, fy + 1.2, 0.2]} s={[0.55, 2.4, 3.2]} m={m.woodLight} />
       {[-1, 0, 1].map((k) => <B key={k} p={[-15.42, fy + 1.2, 0.2 + k * 1.05]} s={[0.02, 2.2, 0.01]} m={m.black} />)}
+      {/* écran suspendu au-dessus du lit (support des widgets de la chambre) */}
+      <B p={[-12.5, fy + 1.72, -1.655]} s={[1.7, 1.06, 0.05]} m={m.black} />
+      {[-0.7, 0.7].map((x) => <Cyl key={x} p={[-12.5 + x, fy + 2.7, -1.655]} r={0.012} h={0.92} m={m.brass} />)}
       {/* banc + plaid */}
       <RB p={[-12.5, fy + 0.22, -1.0]} s={[1.6, 0.4, 0.45]} m={m.fabric} r={0.06} />
       {/* voilage */}

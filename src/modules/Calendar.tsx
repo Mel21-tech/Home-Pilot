@@ -200,7 +200,7 @@ function Availability({ events, avail, onCreate }: { events: Item<EventData>[]; 
 }
 
 /* ---------------- Création / édition d'un événement ---------------- */
-function EventModal({ item, date, onClose }: { item?: Item<EventData>; date?: Date; onClose: () => void }) {
+export function EventModal({ item, date, onClose }: { item?: Item<EventData>; date?: Date; onClose: () => void }) {
   const me = useMe();
   const tasks = useKind<TaskData>('task');
   const events = useKind<EventData>('event');

@@ -21,7 +21,7 @@ export default function VehiclesPage() {
   );
 }
 
-function dueTag(label: string, date?: string) {
+export function dueTag(label: string, date?: string) {
   if (!date) return null;
   const late = date < today();
   return <span key={label} className={`tag ${late ? 'tag--danger' : date <= soon() ? 'tag--gold' : ''}`}>{label} {relDay(date)}</span>;
@@ -45,7 +45,7 @@ function VehicleCard({ v, onOpen }: { v: Item<VehicleData>; onOpen: () => void }
   );
 }
 
-function VehicleModal({ item, onClose }: { item?: Item<VehicleData>; onClose: () => void }) {
+export function VehicleModal({ item, onClose }: { item?: Item<VehicleData>; onClose: () => void }) {
   const [tab, setTab] = useState<'log' | 'info' | 'docs' | 'h'>(item ? 'log' : 'info');
   const [d, setD] = useState<VehicleData>(item?.data ?? { name: '' });
   const set = (p: Partial<VehicleData>) => setD((x) => ({ ...x, ...p }));

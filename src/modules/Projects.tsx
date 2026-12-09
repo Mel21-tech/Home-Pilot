@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { db, useKind, type Item } from '../lib/data';
+import { db, useKind, useData, type Item } from '../lib/data';
 import { fDate, relDay, today } from '../lib/dates';
 import { eur } from '../lib/money';
 import type { DocumentData, ProjectData, ProjectStep, TransactionData } from '../lib/types';
@@ -31,7 +31,7 @@ export default function ProjectsPage() {
             <Cover file={p.data.cover ?? p.data.photos[0]} />
             <div className="ecard__body">
               <h4>{p.data.name}</h4>
-              <div className="ecard__meta"><span className="tag tag--gold">{p.data.status}</span><span className="tag">{p.data.type}</span><span className="tag">{p.data.scope === 'common' ? 'Commun' : 'Perso'}</span>{p.data.due && <span className={`tag ${p.data.due < today() && pr < 1 ? 'tag--danger' : ''}`}>{relDay(p.data.due)}</span>}</div>
+              <div className="ecard__meta"><span className="tag tag--gold">{p.data.status}</span><span className="tag">{p.data.type}</span><span className="tag">{p.data.scope === 'common' ? 'Commun' : 'Perso'}</span>{p.data.priority && <span className={`tag ${p.data.priority === 'haute' ? 'tag--danger' : ''}`}>Priorité {p.data.priority}</span>}{p.data.due && <span className={`tag ${p.data.due < today() && pr < 1 ? 'tag--danger' : ''}`}>{relDay(p.data.due)}</span>}</div>
               <Progress value={pr * 100} tone={pr >= 1 ? 'ok' : undefined} />
               <small className="muted">{Math.round(pr * 100)} %{next ? ` · prochaine étape : ${next.label}` : ''}</small>
               {p.data.budget ? <small className="muted">{eur(spent, false)} / {eur(p.data.budget, false)}</small> : null}
@@ -44,12 +44,13 @@ export default function ProjectsPage() {
   );
 }
 
-function ProjectModal({ item, onClose }: { item?: Item<ProjectData>; onClose: () => void }) {
+export function ProjectModal({ item, onClose }: { item?: Item<ProjectData>; onClose: () => void }) {
   const tx = useKind<TransactionData>('transaction').filter((t) => item && t.data.project_id === item.id);
   const docs = useKind<DocumentData>('document').filter((x) => item && x.data.links?.project === item.id);
   const [tab, setTab] = useState<'steps' | 'info' | 'money' | 'files' | 'h'>(item ? 'steps' : 'info');
   const [d, setD] = useState<ProjectData>(item?.data ?? { name: '', type: 'Projet perso', status: 'en cours', scope: 'common', photos: [], steps: [], goals: [] });
   const [stepTxt, setStepTxt] = useState('');
+  const members = useData((s) => s.members);
   const set = (p: Partial<ProjectData>) => setD((x) => ({ ...x, ...p }));
   const setStep = (id: string, p: Partial<ProjectStep>) => set({ steps: d.steps.map((s) => (s.id === id ? { ...s, ...p } : s)) });
   const spent = tx.filter((t) => t.data.type === 'expense').reduce((s, t) => s + t.data.amount, 0);
@@ -87,7 +88,11 @@ function ProjectModal({ item, onClose }: { item?: Item<ProjectData>; onClose: ()
         <F label="Échéance"><input className="input" type="date" value={d.due ?? ''} onChange={(e) => set({ due: e.target.value || undefined })} /></F>
         <F label="Budget prévisionnel (€)"><input className="input" inputMode="decimal" value={d.budget ?? ''} onChange={(e) => set({ budget: num(e.target.value) || undefined })} /></F>
         <F label="Projet"><div className="seg">{([['common', 'Commun'], ['personal', 'Individuel']] as const).map(([v, l]) => <button type="button" key={v} className={d.scope === v ? 'is-on' : ''} onClick={() => set({ scope: v })}>{l}</button>)}</div></F>
+        <F label="Priorité"><div className="seg">{(['basse', 'moyenne', 'haute'] as const).map((v) => <button type="button" key={v} className={d.priority === v ? 'is-on' : ''} onClick={() => set({ priority: d.priority === v ? undefined : v })}>{v}</button>)}</div></F>
+        <F label="Responsable"><select className="input" value={d.owner ?? ''} onChange={(e) => set({ owner: e.target.value || undefined })}><option value="">—</option>{members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></F>
+        {item && <F label="Créé le"><input className="input" value={fDate(item.created_at.slice(0, 10))} readOnly /></F>}
         <F label="Description" full><textarea className="input" value={d.description ?? ''} onChange={(e) => set({ description: e.target.value })} /></F>
+        <F label="Notes" full><textarea className="input" value={d.notes ?? ''} onChange={(e) => set({ notes: e.target.value })} placeholder="Idées, contacts, décisions…" /></F>
         <F label="Objectifs du projet" full><Checklist items={d.goals ?? []} onChange={(goals) => set({ goals })} placeholder="Ex. : rester sous 15 000 €" /></F>
       </>}
       {tab === 'money' && <>

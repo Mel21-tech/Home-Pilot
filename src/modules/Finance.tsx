@@ -204,7 +204,7 @@ function Transactions({ tx, onOpen }: { tx: Item<TransactionData>[]; onOpen: (i:
 }
 
 /* ---------------- Saisie d'une opération ---------------- */
-function TxModal({ item, preset, onClose }: { item?: Item<TransactionData>; preset?: Partial<TransactionData>; onClose: () => void }) {
+export function TxModal({ item, preset, onClose }: { item?: Item<TransactionData>; preset?: Partial<TransactionData>; onClose: () => void }) {
   const me = useMe();
   const members = useMembers();
   const trips = useKind<TripData>('trip'), projects = useKind<ProjectData>('project'), vehicles = useKind<VehicleData>('vehicle');

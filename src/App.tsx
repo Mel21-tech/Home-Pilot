@@ -6,7 +6,7 @@ import { useData } from './lib/data';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Onboarding, { DataError } from './pages/Onboarding';
-import { Classic, Missing, Settings, SimpleModule, Trash } from './pages/Pages';
+import { Classic, Missing, Settings, Trash } from './pages/Pages';
 import { AppShell } from './components/AppShell';
 import { LogoMark } from './brand/Logo';
 import './app.css';
@@ -20,6 +20,8 @@ const Activities = lazy(() => import('./modules/Activities'));
 const Travel = lazy(() => import('./modules/Travel'));
 const Projects = lazy(() => import('./modules/Projects'));
 const Personal = lazy(() => import('./modules/Personal'));
+const Messages = lazy(() => import('./modules/Messages'));
+const Notifications = lazy(() => import('./modules/Notifications'));
 const Living = lazy(() => import('./modules/Home').then((m) => ({ default: m.LivingPage })));
 const Kitchen = lazy(() => import('./modules/Home').then((m) => ({ default: m.KitchenPage })));
 
@@ -78,7 +80,8 @@ function AnimatedRoutes() {
             <Route path="/espace/:slug" element={<Space />} />
             <Route path="/finances" element={<Finance />} />
             <Route path="/projets" element={<Projects />} />
-            <Route path="/notifications" element={<SimpleModule eyebrow="Centre de notifications" title="Notifications" phase={3} features={['Finances, calendrier, maison, messages, tâches, projets', 'Lu / archivé / filtres / recherche', 'Boîte « À traiter » et priorités', 'Préférences par utilisateur (fréquence, moment, canal)', 'In-app, push et e-mail si configurés']} />} />
+            <Route path="/notifications" element={<Notifications />} />
+            <Route path="/messages" element={<Messages />} />
             <Route path="/reglages" element={<Settings />} />
             <Route path="/corbeille" element={<Trash />} />
             <Route path="*" element={<Missing />} />

@@ -89,4 +89,6 @@ export interface ProjectData {
   name: string; type: string; description?: string; status: 'idée' | 'en cours' | 'en pause' | 'terminé';
   start?: string; due?: string; budget?: number; scope: 'common' | 'personal';
   cover?: FileRef; photos: FileRef[]; steps: ProjectStep[]; goals?: CheckItem[];
+  /** ajouts (optionnels, données existantes compatibles) */
+  priority?: 'basse' | 'moyenne' | 'haute'; owner?: string; notes?: string;
 }

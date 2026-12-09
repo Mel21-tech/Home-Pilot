@@ -1,23 +1,17 @@
-import { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ZONES } from '../config/zones';
 import { useAuth } from '../lib/auth';
-import { useHouse } from '../three/houseStore';
 import { WidgetBoard } from '../components/Widgets';
 import { useScene } from '../scene/store';
-import { openZone } from '../scene/SceneLayer';
+import { openRoom } from '../scene/SceneLayer';
+import { ROOMS } from '../scene/rooms';
 
-/* Le Hall : la maison 3D (rendue derrière par WorldLayer) + l'accès aux espaces,
- * puis le tableau de bord personnalisable en dessous. */
+/* La vue globale : la maison entière, fixe (jour ou nuit selon l'heure),
+ * avec ses points d'accès ; le tableau de bord personnalisable en dessous. */
 export default function Dashboard() {
   const { user } = useAuth();
-  const hovered = useHouse((s) => s.hovered);
-  const view = useScene((s) => s.view);
   const arrived = useScene((s) => s.arrived);
-  const inHub = view === 'hub' && arrived === 'hub';
-
-  useEffect(() => () => useHouse.getState().setHovered(null), []);
-
+  const night = useScene((s) => s.night);
+  const inHub = arrived === 'hub';
   const h = new Date().getHours();
   const hello = h < 5 || h >= 18 ? 'Bonsoir' : 'Bonjour';
   return (
@@ -26,22 +20,17 @@ export default function Dashboard() {
         <AnimatePresence>
           {inHub && (
             <motion.div className="hub__intro" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}>
-              <span className="eyebrow">Le Hall</span>
+              <span className="eyebrow">{night ? 'La maison, ce soir' : 'La maison'}</span>
               <h1 className="display">{hello}, <span className="gold-text">{user?.name}</span></h1>
-              <p className="muted">Touchez une porte pour entrer dans la pièce.</p>
+              <p className="muted">{typeof innerWidth !== 'undefined' && innerWidth < 760 ? 'Glissez pour parcourir, touchez un lieu pour y entrer.' : 'Touchez un lieu pour y entrer.'}</p>
             </motion.div>
           )}
         </AnimatePresence>
         <AnimatePresence>
           {inHub && (
-            <motion.nav className="dock" aria-label="Pièces de la maison" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.25, duration: 0.7 } }} exit={{ opacity: 0, y: 10 }}>
-              {ZONES.map((z) => (
-                <button key={z.id} className={hovered === z.id ? 'is-on' : ''}
-                  onMouseEnter={() => useHouse.getState().setHovered(z.id)} onMouseLeave={() => useHouse.getState().setHovered(null)}
-                  onFocus={() => useHouse.getState().setHovered(z.id)} onBlur={() => useHouse.getState().setHovered(null)}
-                  onClick={() => openZone(z)}>
-                  <span>{z.label}</span><small>{z.module}</small>
-                </button>
+            <motion.nav className="dock" aria-label="Lieux de la maison" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.25, duration: 0.7 } }} exit={{ opacity: 0, y: 10 }}>
+              {ROOMS.map((r) => (
+                <button key={r.view} onClick={() => openRoom(r.view)}><span>{r.label}</span><small>{r.module}</small></button>
               ))}
             </motion.nav>
           )}

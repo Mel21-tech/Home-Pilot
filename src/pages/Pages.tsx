@@ -101,7 +101,7 @@ export function Settings() {
           <Seg label="Thème" value={prefs.theme} options={[['dark', 'Sombre'], ['light', 'Clair']]} onChange={(v) => set({ theme: v as 'dark' | 'light' })} />
           <Seg label="Animations" value={prefs.motion} options={[['full', 'Complètes'], ['reduced', 'Réduites'], ['off', 'Désactivées']]} onChange={(v) => set({ motion: v as 'full' })} />
           <Seg label="Qualité 3D" value={prefs.quality} options={[['auto', 'Auto'], ['high', 'Haute'], ['low', 'Économie']]} onChange={(v) => set({ quality: v as 'auto' })} />
-          <Seg label="Lumière de la maison" value={prefs.ambiance} options={[['auto', 'Heure réelle'], ['day', 'Jour'], ['golden', 'Heure dorée'], ['night', 'Nuit']]} onChange={(v) => set({ ambiance: v as 'auto' })} />
+          <Seg label="Lumière de la maison" value={prefs.ambiance} options={[['auto', 'Auto (jour 8 h–20 h)'], ['day', 'Toujours jour'], ['night', 'Toujours nuit']]} onChange={(v) => set({ ambiance: v as 'auto' })} />
           <div className="field"><label>Taille du texte — {Math.round(prefs.textScale * 100)} %</label>
             <input type="range" min={0.85} max={1.3} step={0.05} value={prefs.textScale} onChange={(e) => set({ textScale: Number(e.target.value) })} />
           </div>

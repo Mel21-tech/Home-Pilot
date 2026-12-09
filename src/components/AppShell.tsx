@@ -11,6 +11,10 @@ import { SearchHost, useSearch } from './Search';
 import { RecoveryModal, SyncBadge, useOnlineToasts } from './Sync';
 import { unreadCount, useAutomationRunner, useNotifications, useNotifPrefs, useSystemNotifications } from '../lib/notifications';
 import { onRemote, useData } from '../lib/data';
+import { SceneLayer } from '../scene/SceneLayer';
+import { RevealHost } from './Reveal';
+
+const WORLD_ROUTES = /^\/($|piece\/|voiture)/;
 
 const NAV = [
   { to: '/', label: 'Maison', icon: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
@@ -40,6 +44,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [prefs.theme, prefs.motion, prefs.textScale]);
 
   useEffect(() => setMenu(false), [loc.pathname]);
+  const inWorld = WORLD_ROUTES.test(loc.pathname);
 
   // Phase 3 : notifications, automatisations, messages entrants
   const notifs = useNotifications();
@@ -56,7 +61,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }), [user?.id, loc.pathname]);
 
   return (
-    <div className="shell">
+    <div className={`shell ${inWorld ? 'shell--world' : ''} ${inWorld && loc.pathname !== '/' ? 'shell--room' : ''}`}>
+      <SceneLayer />
       <header className="topbar">
         <button className="topbar__brand" onClick={() => nav('/')} aria-label="Accueil"><LogoLockup size={34} /></button>
         <nav className="topbar__nav">
@@ -107,6 +113,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <ToastHost />
       <SearchHost />
       <RecoveryModal />
+      <RevealHost />
     </div>
   );
 }

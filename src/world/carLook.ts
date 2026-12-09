@@ -10,7 +10,7 @@ import type { CarBody } from './Car';
 
 export interface CarLook { body: CarBody; color: string }
 type WithLook = VehicleData & { look?: CarLook };
-const DEFAULT: CarLook = { body: 'berline', color: 'graphite' };
+const DEFAULT: CarLook = { body: 'berline', color: 'noir' };
 const KEY = 'hp.car.selected';
 const useSel = create<{ id: string | null }>(() => ({ id: (() => { try { return localStorage.getItem(KEY); } catch { return null; } })() }));
 

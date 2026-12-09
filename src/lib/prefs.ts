@@ -34,9 +34,11 @@ export interface UserPrefs {
   motion: 'full' | 'reduced' | 'off';
   textScale: number;
   quality: 'auto' | 'high' | 'low';
+  /** lumière de la maison : suit l'heure réelle, ou figée */
+  ambiance: 'auto' | 'day' | 'golden' | 'night';
   widgets: WidgetItem[];
 }
-const DEFAULT_PREFS: UserPrefs = { theme: 'dark', motion: 'full', textScale: 1, quality: 'auto', widgets: DEFAULT_WIDGETS };
+const DEFAULT_PREFS: UserPrefs = { theme: 'dark', motion: 'full', textScale: 1, quality: 'auto', ambiance: 'auto', widgets: DEFAULT_WIDGETS };
 
 interface PrefsState {
   byUser: Record<string, UserPrefs>;

@@ -2,11 +2,12 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 /** Widgets disponibles sur le tableau de bord. */
-export type WidgetKind = 'today' | 'events' | 'tasks' | 'expenses' | 'notifications' | 'goals' | 'activities' | 'reminders';
+export type WidgetKind = 'program' | 'today' | 'events' | 'tasks' | 'expenses' | 'notifications' | 'goals' | 'activities' | 'reminders';
 export type WidgetSize = 's' | 'm' | 'l';
 export interface WidgetItem { id: string; kind: WidgetKind; size: WidgetSize; hidden?: boolean }
 
 export const WIDGET_META: Record<WidgetKind, { title: string; module: string; route: string }> = {
+  program: { title: 'Programme du jour', module: 'Assistant', route: '/' },
   today: { title: 'Résumé de la journée', module: 'Tableau de bord', route: '/' },
   events: { title: 'Prochains événements', module: 'Calendrier', route: '/espace/calendrier' },
   tasks: { title: 'Tâches urgentes', module: 'Vie quotidienne', route: '/espace/quotidien' },
@@ -19,6 +20,7 @@ export const WIDGET_META: Record<WidgetKind, { title: string; module: string; ro
 
 const DEFAULT_WIDGETS: WidgetItem[] = [
   { id: 'w-today', kind: 'today', size: 'm' },
+  { id: 'w-program', kind: 'program', size: 'm' },
   { id: 'w-events', kind: 'events', size: 's' },
   { id: 'w-tasks', kind: 'tasks', size: 's' },
   { id: 'w-expenses', kind: 'expenses', size: 's' },

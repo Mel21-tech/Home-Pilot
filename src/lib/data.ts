@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { useAuth } from './auth';
+import { offline, isNetworkError, isConflict, type Op, type Conflict } from './offline';
 
 /* =====================================================================
  * Couche de données de Home Pilot
@@ -10,23 +11,8 @@ import { useAuth } from './auth';
  * - Mode local (sans Supabase) : même API, stockée dans le navigateur.
  * ===================================================================== */
 
-export type Visibility = 'private' | 'members' | 'household';
-export interface Item<T = Record<string, unknown>> {
-  id: string;
-  household_id: string;
-  kind: string;
-  owner_id: string;
-  visibility: Visibility;
-  shared_with: string[];
-  parent_id: string | null;
-  data: T;
-  created_at: string;
-  updated_at: string;
-  deleted_at: string | null;
-}
-export interface Household { id: string; name: string; invite_code: string }
-export interface Member { id: string; name: string; avatar?: string; color: string; status: string; role: string }
-export interface HistoryEntry { id: number | string; action: string; actor: string | null; at: string; data: unknown }
+import type { Household, Item, Member, HistoryEntry, Visibility, FileRef } from './model';
+export type { Household, Item, Member, HistoryEntry, Visibility, FileRef } from './model';
 
 const LS_ITEMS = 'hp.local.items';
 const LS_HIST = 'hp.local.history';
@@ -42,7 +28,14 @@ interface DataState {
   status: 'idle' | 'loading' | 'ready' | 'no-household' | 'error';
   error?: string;
   channel?: RealtimeChannel;
+  /** hors connexion : données servies depuis le cache local */
+  offline: boolean;
+  pending: number;
+  conflicts: Conflict[];
+  lastSync?: string;
   load: () => Promise<void>;
+  sync: () => Promise<void>;
+  resolveConflict: (c: Conflict, keep: 'mine' | 'theirs') => Promise<void>;
   reset: () => void;
   createHousehold: (name: string) => Promise<void>;
   joinHousehold: (code: string) => Promise<void>;
@@ -51,9 +44,9 @@ interface DataState {
 }
 
 export const useData = create<DataState>((set, get) => ({
-  household: null, members: [], items: {}, status: 'idle',
+  household: null, members: [], items: {}, status: 'idle', offline: false, pending: 0, conflicts: [],
 
-  reset() { get().channel?.unsubscribe(); set({ household: null, members: [], items: {}, status: 'idle', channel: undefined }); },
+  reset() { get().channel?.unsubscribe(); set({ household: null, members: [], items: {}, status: 'idle', channel: undefined, offline: false, pending: 0, conflicts: [] }); },
 
   async load() {
     const user = useAuth.getState().user;
@@ -69,6 +62,7 @@ export const useData = create<DataState>((set, get) => ({
       });
       return;
     }
+    set({ pending: (await offline.outbox(user.id)).length, conflicts: await offline.conflicts(user.id) });
     try {
       const { data: mem, error: e1 } = await supabase.from('household_members').select('household_id, role').eq('user_id', user.id).limit(1);
       if (e1) throw e1;
@@ -90,6 +84,8 @@ export const useData = create<DataState>((set, get) => ({
       const channel = supabase.channel(`items-${hid}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'items', filter: `household_id=eq.${hid}` }, (p) => {
           const row = (p.new && Object.keys(p.new).length ? p.new : p.old) as Item;
+          if (row.updated_at) serverVersion.set(row.id, row.updated_at);
+          onRemoteChange(row, p.eventType);
           set((s) => {
             const next = { ...s.items };
             if (p.eventType === 'DELETE' || row.deleted_at) delete next[row.id]; else next[row.id] = row;
@@ -97,10 +93,76 @@ export const useData = create<DataState>((set, get) => ({
           });
         })
         .subscribe();
-      set({ household: hh as Household, members, items: Object.fromEntries((items as Item[]).map((i) => [i.id, i])), status: 'ready', channel });
+      (items as Item[]).forEach((i) => serverVersion.set(i.id, i.updated_at));
+      set({ household: hh as Household, members, items: Object.fromEntries((items as Item[]).map((i) => [i.id, i])), status: 'ready', channel, offline: false, lastSync: new Date().toISOString() });
+      saveCacheSoon();
+      if (get().pending) get().sync();
     } catch (e) {
-      set({ status: 'error', error: (e as Error).message });
+      const msg = (e as { message?: string }).message ?? String(e);
+      // Pas de réseau : on repart du cache local
+      const cache = isNetworkError(msg) ? await offline.loadCache(user.id) : undefined;
+      if (cache) {
+        cache.items.forEach((i) => serverVersion.set(i.id, i.updated_at));
+        set({ household: cache.household, members: cache.members, items: Object.fromEntries(cache.items.map((i) => [i.id, i])), status: 'ready', offline: true, lastSync: cache.at });
+        const outbox = await offline.outbox(user.id);
+        // réapplique les modifications locales en attente
+        for (const op of outbox) applyLocal(op);
+      } else set({ status: 'error', error: msg });
     }
+  },
+
+  /** Rejoue les modifications faites hors connexion. */
+  async sync() {
+    const user = useAuth.getState().user;
+    if (!user || !supabase || syncing) return;
+    syncing = true;
+    try {
+      const ops = await offline.outbox(user.id);
+      const left: Op[] = [];
+      const conflicts = [...get().conflicts];
+      for (const op of ops) {
+        try {
+          if (op.op === 'create') {
+            const { error } = await supabase.from('items').upsert(op.item, { onConflict: 'id', ignoreDuplicates: true });
+            if (error) throw error;
+          } else if (op.op === 'remove') {
+            const { error } = await supabase.from('items').update({ deleted_at: op.at }).in('id', op.itemIds);
+            if (error) throw error;
+          } else {
+            const { data: srv, error: e0 } = await supabase.from('items').select('*').eq('id', op.itemId).maybeSingle();
+            if (e0) throw e0;
+            if (!srv) continue; // supprimé entre-temps par l'autre membre
+            if (isConflict(op.base, srv as Item)) {
+              conflicts.push({ id: op.id, itemId: op.itemId, title: titleOf(srv as Item), local: op.data, server: srv as Item, meta: op.meta });
+              continue;
+            }
+            const { data: up, error } = await supabase.from('items').update({ data: op.data, ...op.meta }).eq('id', op.itemId).select('updated_at').single();
+            if (error) throw error;
+            serverVersion.set(op.itemId, up.updated_at);
+          }
+        } catch (e) {
+          if (isNetworkError((e as Error).message)) { left.push(op); }
+          // sinon : refus du serveur (droits) → l'opération est abandonnée
+        }
+      }
+      await offline.setOutbox(user.id, left);
+      await offline.setConflicts(user.id, conflicts);
+      set({ pending: left.length, conflicts });
+      if (!left.length) { set({ offline: false }); await get().load(); }
+    } finally { syncing = false; }
+  },
+
+  async resolveConflict(c, keep) {
+    const user = useAuth.getState().user;
+    if (!user || !supabase) return;
+    if (keep === 'mine') {
+      const { error } = await supabase.from('items').update({ data: c.local, ...c.meta }).eq('id', c.itemId);
+      if (error) throw new Error(error.message);
+    }
+    const conflicts = get().conflicts.filter((x) => x.id !== c.id);
+    await offline.setConflicts(user.id, conflicts);
+    set({ conflicts });
+    await get().load();
   },
 
   async createHousehold(name) {
@@ -128,6 +190,55 @@ export const useData = create<DataState>((set, get) => ({
   },
 }));
 
+/* ---------------- Synchronisation ---------------- */
+const serverVersion = new Map<string, string>();
+let syncing = false;
+let cacheTimer: ReturnType<typeof setTimeout> | undefined;
+const titleOf = (i: Item) => { const d = i.data as Record<string, unknown>; return String(d.title ?? d.name ?? d.label ?? d.destination ?? d.body ?? i.kind); };
+
+function saveCacheSoon() {
+  clearTimeout(cacheTimer);
+  cacheTimer = setTimeout(() => {
+    const s = useData.getState(); const uid = useAuth.getState().user?.id;
+    if (!uid || !s.household || !supabase) return;
+    offline.saveCache(uid, { household: s.household, members: s.members, items: Object.values(s.items), at: s.lastSync ?? new Date().toISOString() });
+  }, 800);
+}
+useData.subscribe((s, prev) => { if (s.items !== prev.items && s.status === 'ready') saveCacheSoon(); });
+
+/** Écouteurs des changements distants (ex. : notification d'un nouveau message). */
+const remoteListeners = new Set<(row: Item, type: string) => void>();
+export const onRemote = (fn: (row: Item, type: string) => void) => { remoteListeners.add(fn); return () => { remoteListeners.delete(fn); }; };
+function onRemoteChange(row: Item, type: string) { remoteListeners.forEach((f) => { try { f(row, type); } catch { /* */ } }); }
+
+function applyLocal(op: Op) {
+  useData.setState((s) => {
+    const items = { ...s.items };
+    if (op.op === 'create') items[op.item.id] = op.item;
+    else if (op.op === 'remove') op.itemIds.forEach((id) => delete items[id]);
+    else if (items[op.itemId]) items[op.itemId] = { ...items[op.itemId], ...op.meta, data: op.data };
+    return { items };
+  });
+}
+async function enqueue(op: Op) {
+  const uid = useAuth.getState().user!.id;
+  const ops = await offline.outbox(uid);
+  // fusionne les modifications successives d'un même élément
+  if (op.op === 'update') {
+    const prev = ops.find((o) => o.op === 'update' && o.itemId === op.itemId) as Extract<Op, { op: 'update' }> | undefined;
+    const created = ops.find((o) => o.op === 'create' && o.item.id === op.itemId) as Extract<Op, { op: 'create' }> | undefined;
+    if (created) { created.item = { ...created.item, ...op.meta, data: op.data }; await offline.setOutbox(uid, ops); return; }
+    if (prev) { prev.data = op.data; prev.meta = { ...prev.meta, ...op.meta }; await offline.setOutbox(uid, ops); return; }
+  }
+  ops.push(op);
+  await offline.setOutbox(uid, ops);
+  useData.setState({ pending: ops.length, offline: true });
+}
+if (typeof window !== 'undefined') {
+  addEventListener('online', () => { const s = useData.getState(); if (s.pending) s.sync(); else if (s.offline) s.load(); });
+  addEventListener('offline', () => useData.setState({ offline: true }));
+}
+
 /* ---------------- Mutations ---------------- */
 function persistLocal(item: Item, action: string) {
   const all = readLS<Item[]>(LS_ITEMS, []);
@@ -153,8 +264,12 @@ export const db = {
     };
     useData.setState((s) => ({ items: { ...s.items, [item.id]: item as Item } }));
     if (supabase) {
-      const { error } = await supabase.from('items').insert(item);
-      if (error) { useData.setState((s) => { const n = { ...s.items }; delete n[item.id]; return { items: n }; }); throw new Error(error.message); }
+      const { error } = useData.getState().offline ? { error: { message: 'offline' } } : await supabase.from('items').insert(item);
+      if (error) {
+        if (isNetworkError(error.message) || error.message === 'offline') { await enqueue({ id: crypto.randomUUID(), op: 'create', item: item as Item }); return item; }
+        useData.setState((s) => { const n = { ...s.items }; delete n[item.id]; return { items: n }; }); throw new Error(error.message);
+      }
+      serverVersion.set(item.id, item.updated_at);
     } else persistLocal(item as Item, 'created');
     return item;
   },
@@ -166,8 +281,13 @@ export const db = {
     const next: Item = { ...cur, ...meta, data: { ...cur.data, ...patch }, updated_at: new Date().toISOString() };
     useData.setState((s) => ({ items: { ...s.items, [id]: next } }));
     if (supabase) {
-      const { error } = await supabase.from('items').update({ data: next.data, ...meta }).eq('id', id);
-      if (error) { useData.setState((s) => ({ items: { ...s.items, [id]: cur } })); throw new Error(error.message); }
+      const base = serverVersion.get(id) ?? cur.updated_at;
+      const res = useData.getState().offline ? { data: null, error: { message: 'offline' } } : await supabase.from('items').update({ data: next.data, ...meta }).eq('id', id).select('updated_at').maybeSingle();
+      if (res.error) {
+        if (isNetworkError(res.error.message) || res.error.message === 'offline') { await enqueue({ id: crypto.randomUUID(), op: 'update', itemId: id, base, data: next.data as Record<string, unknown>, meta }); return; }
+        useData.setState((s) => ({ items: { ...s.items, [id]: cur } })); throw new Error(res.error.message);
+      }
+      if (res.data?.updated_at) serverVersion.set(id, res.data.updated_at);
     } else persistLocal(next, 'updated');
   },
 
@@ -178,8 +298,12 @@ export const db = {
     const children = Object.values(useData.getState().items).filter((i) => i.parent_id === id);
     useData.setState((s) => { const n = { ...s.items }; delete n[id]; children.forEach((c) => delete n[c.id]); return { items: n }; });
     const at = new Date().toISOString();
-    if (supabase) await supabase.from('items').update({ deleted_at: at }).in('id', [id, ...children.map((c) => c.id)]);
-    else [cur, ...children].forEach((c) => persistLocal({ ...c, deleted_at: at }, 'deleted'));
+    const ids = [id, ...children.map((c) => c.id)];
+    if (supabase) {
+      const { error } = useData.getState().offline ? { error: { message: 'offline' } } : await supabase.from('items').update({ deleted_at: at }).in('id', ids);
+      if (error && (isNetworkError(error.message) || error.message === 'offline')) await enqueue({ id: crypto.randomUUID(), op: 'remove', itemIds: ids, at });
+      else if (error) throw new Error(error.message);
+    } else [cur, ...children].forEach((c) => persistLocal({ ...c, deleted_at: at }, 'deleted'));
   },
 
   async trash(): Promise<Item[]> {
@@ -227,7 +351,6 @@ export function useMe() { return useAuth((s) => s.user!); }
 export const memberName = (members: Member[], id?: string | null) => members.find((m) => m.id === id)?.name ?? '—';
 
 /* ---------------- Fichiers ---------------- */
-export interface FileRef { path: string; name: string; size: number; type: string; at?: string; by?: string }
 const urlCache = new Map<string, { url: string; exp: number }>();
 
 export const files = {

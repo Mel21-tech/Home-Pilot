@@ -14,6 +14,10 @@ interface AuthState {
   user: Profile | null;
   ready: boolean;
   mode: 'supabase' | 'local';
+  /** arrivée depuis le lien « mot de passe oublié » */
+  recovery: boolean;
+  changePassword: (pw: string) => Promise<void>;
+  signOutEverywhere: () => Promise<void>;
   init: () => Promise<void>;
   signUp: (p: { email: string; password: string; name: string; avatar?: string }) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
@@ -64,11 +68,29 @@ export const useAuth = create<AuthState>((set, get) => ({
   user: null,
   ready: false,
   mode: isSupabaseConfigured ? 'supabase' : 'local',
+  recovery: false,
+
+  async changePassword(pw) {
+    if (pw.length < 8) throw new Error('Le mot de passe doit contenir au moins 8 caractères.');
+    if (!supabase) throw new Error('Disponible avec Supabase uniquement.');
+    const { error } = await supabase.auth.updateUser({ password: pw });
+    if (error) throw new Error(translate(error.message));
+    set({ recovery: false });
+  },
+  async signOutEverywhere() {
+    if (supabase) await supabase.auth.signOut({ scope: 'global' });
+    localStorage.removeItem(LS_SESSION);
+    set({ user: null });
+  },
 
   async init() {
     if (supabase) {
       set({ user: await loadSupabaseProfile(), ready: true });
-      supabase.auth.onAuthStateChange(async () => set({ user: await loadSupabaseProfile() }));
+      supabase.auth.onAuthStateChange(async (event) => {
+        if (event === 'PASSWORD_RECOVERY') set({ recovery: true });
+        const user = await loadSupabaseProfile();
+        if (user?.id !== get().user?.id || event === 'USER_UPDATED') set({ user });
+      });
       return;
     }
     const id = localStorage.getItem(LS_SESSION);
@@ -121,7 +143,7 @@ export const useAuth = create<AuthState>((set, get) => ({
 
   async resetPassword(email) {
     if (supabase) {
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${location.origin}${import.meta.env.BASE_URL}#/reset` });
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${location.origin}${location.pathname}` });
       if (error) throw new Error(translate(error.message));
       return 'Si un compte existe, un lien de réinitialisation vient d’être envoyé.';
     }

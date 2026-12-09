@@ -1,7 +1,6 @@
-import type { FileRef } from './data';
+import type { FileRef, CheckItem } from './model';
 import type { Recurrence } from './dates';
 import type { Split } from './money';
-import type { CheckItem } from '../components/ui';
 
 /* Structure des données de chaque type d'élément (`items.kind`). */
 

@@ -36,6 +36,28 @@ Il ajoute : le foyer partagé avec code d'invitation, la table `items` (données
 
 Pour inviter son/sa partenaire : Réglages → Maison partagée → copier le code. L'autre personne crée son compte, choisit « J'ai un code » et le saisit.
 
+## Phases 3 et 4 — mise en service
+1. **Supabase → SQL Editor** : exécuter `supabase/migrations/003_phase3_4.sql` (sauvegardes, restauration, abonnements push). Si un message parle de pg_cron : Database → Extensions → activer **pg_cron**, puis relancer le script.
+2. **Vercel → Settings → Environment Variables** (type *Secret*, tous environnements) :
+
+| Variable | Rôle | Obligatoire ? |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | Assistant IA (console.anthropic.com → API Keys). Usage payant à la consommation. | pour l'assistant |
+| `ANTHROPIC_MODEL` | Modèle utilisé (défaut : `claude-sonnet-5-5`) | non |
+| `SUPABASE_SERVICE_ROLE_KEY` | Clé **secrète** Supabase, utilisée UNIQUEMENT par la tâche serveur quotidienne. Jamais de préfixe `VITE_`. | pour push / e-mail |
+| `CRON_SECRET` | Mot de passe libre (ex. 32 caractères aléatoires) qui protège `/api/daily` | pour push / e-mail |
+| `VITE_VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY` | Clés des notifications push (`npx web-push generate-vapid-keys`) | pour push |
+| `VAPID_SUBJECT` | `mailto:votre@email` | non |
+| `RESEND_API_KEY` + `EMAIL_FROM` | Récapitulatifs par e-mail (resend.com) | non |
+
+3. Redéployer (Deployments → ⋯ → Redeploy).
+
+Notes :
+- La tâche `/api/daily` tourne chaque jour à 7 h UTC (offre gratuite Vercel). Sur l'offre Pro, passer le cron à `0 * * * *` et ajouter `CRON_HOURLY=1` pour respecter l'heure choisie par chacun.
+- Sur iPhone / iPad, les notifications push ne fonctionnent qu'une fois Home Pilot **installé sur l'écran d'accueil** (Safari → Partager → Sur l'écran d'accueil), iOS 16.4 minimum.
+- Hors connexion : les données déjà synchronisées restent consultables ; les créations / modifications sont mises en file d'attente et envoyées au retour du réseau. Si l'autre membre a modifié le même élément entre-temps, un bouton « conflit » apparaît en haut pour choisir la version à garder.
+- Tests unitaires : `npm test`.
+
 ## Lancer en local (Windows)
 1. Installer **Node.js 20+** (nodejs.org, version LTS).
 2. Dans le dossier du projet : `npm install` puis `npm run dev`.
@@ -64,4 +86,6 @@ Sources conseillées : Sketchfab (licence CC-BY ou achat), Poly Haven, ou une co
 
 **Phase 2 (fait)** : foyer partagé + code d'invitation, calendrier (mois/semaine/agenda, récurrence, participants, présence, commentaires, réactions, historique, conflits, disponibilités, créneaux communs), tâches ménagères (attribution, récurrence, suivi, répartition), réparations & entretien, liste de courses temps réel, stocks, finances (dépenses/revenus, répartition au choix, remboursements, récurrents, budgets + alertes, épargne, prévision, graphiques, dépenses inhabituelles, confirmations), documents (dossiers, classement automatique, favoris, aperçu, versions, expirations, liens), démarches, véhicules (carnet, échéances, coûts → finances), activités (séances, objectifs, progrès), vacances (idées → voyages, photos, lieux, infos, budget), projets (étapes, sous-tâches, budget, documents, photos), objectifs, habitudes & défis, rappels, notes privées, corbeille.
 
-**Pas encore développé** : messagerie, assistant IA, notifications push/e-mail, recherche globale, automatisations (Phase 3) ; hors-connexion des données, sauvegardes (Phase 4).
+**Phase 3 (fait)** : messagerie (générale, privée, par événement ; photos, documents, vocaux, réactions, mise en sourdine), assistant IA (langage naturel, actions confirmées, alertes proactives, résumés, suggestions d'automatisations), centre de notifications (à traiter, lu, archivé, filtres, recherche, priorités, préférences par membre), notifications système et push, récapitulatif e-mail, recherche globale avec questions en langage naturel, automatisations, programme du jour.
+
+**Phase 4 (fait)** : application installable et utilisable hors connexion, file d'attente de synchronisation, détection et résolution manuelle des conflits, sauvegardes quotidiennes + manuelles, restauration sélective ou complète, changement de mot de passe, récupération par e-mail, déconnexion de tous les appareils, en-têtes de sécurité (CSP…), tests unitaires.

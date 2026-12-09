@@ -1,0 +1,104 @@
+/* =====================================================================
+ * Maison en photos (façon AERIS / VANTA R)
+ * ===================================================================== */
+.stage { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #0d1420; transition: opacity 0.6s var(--ease), visibility 0s; touch-action: pan-y; }
+.stage.is-away { opacity: 0; visibility: hidden; transition: opacity 0.35s var(--ease), visibility 0s 0.35s; }
+.stage__layers { position: absolute; inset: 0; z-index: 1; }
+.stage__layer { position: absolute; inset: 0; overflow: hidden; background: #070606; will-change: clip-path, opacity; }
+.stage__plate { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.stage__plate img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; }
+.stage__occ { position: absolute; inset: 0; z-index: 4; pointer-events: none; display: none; }
+.stage__surfaces { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.stage__surfaces .surfaces { position: absolute; z-index: auto; }
+/* deux voiles doux pour la lisibilité, comme AERIS */
+.stage__tint { position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: linear-gradient(180deg, rgba(8, 14, 26, 0.42), rgba(8, 14, 26, 0) 24%), linear-gradient(0deg, rgba(6, 10, 20, 0.55), rgba(6, 10, 20, 0) 40%);
+  transition: background 1.2s var(--ease); }
+.stage.is-night .stage__tint { background: linear-gradient(180deg, rgba(8, 14, 26, 0.55), rgba(8, 14, 26, 0.2) 40%), linear-gradient(0deg, rgba(6, 10, 20, 0.7), rgba(6, 10, 20, 0) 45%), rgba(16, 26, 60, 0.38); }
+
+/* feu de cheminée vivant : trois lueurs qui vacillent par-dessus la photo */
+.stage__fire { position: absolute; display: none; pointer-events: none; mix-blend-mode: screen; }
+.stage__fire i { position: absolute; inset: -60% -8% -30%; border-radius: 50%; background: radial-gradient(ellipse at 50% 70%, rgba(255, 170, 70, 0.55), rgba(255, 110, 30, 0.18) 45%, transparent 70%); animation: flicker 2.3s ease-in-out infinite; }
+.stage__fire i:nth-child(2) { inset: -40% 10% -20% 30%; animation-duration: 1.7s; animation-delay: -0.6s; background: radial-gradient(ellipse at 50% 70%, rgba(255, 200, 110, 0.5), transparent 65%); }
+.stage__fire i:nth-child(3) { inset: -40% 35% -20% 5%; animation-duration: 1.3s; animation-delay: -0.3s; background: radial-gradient(ellipse at 50% 70%, rgba(255, 140, 50, 0.45), transparent 65%); }
+@keyframes flicker { 0%, 100% { opacity: 0.55; transform: scale(1, 1); } 23% { opacity: 0.9; transform: scale(1.03, 1.08); } 47% { opacity: 0.62; transform: scale(0.98, 0.96); } 71% { opacity: 1; transform: scale(1.02, 1.1); } }
+
+.stage__skip { position: absolute; z-index: 6; left: 50%; transform: translateX(-50%); bottom: calc(40px + env(safe-area-inset-bottom)); padding: 10px 20px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(6, 10, 20, 0.35); backdrop-filter: blur(10px); color: #fff; font-size: 0.84rem; letter-spacing: 0.02em; }
+.stage__skip:hover { border-color: var(--champagne); }
+
+/* ---------- points du hall ---------- */
+.pins { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.pin { position: absolute; left: 0; top: 0; will-change: transform; }
+.pin__btn { position: relative; display: flex; align-items: center; gap: 10px; transform: translate(-13px, -50%); background: none; border: 0; padding: 0; cursor: pointer; color: #fff; text-align: left;
+  opacity: 0; transition: opacity 0.6s var(--ease) calc(var(--i) * 70ms), transform 0.6s var(--ease) calc(var(--i) * 70ms); }
+.pins.is-on .pin__btn { opacity: 1; pointer-events: auto; }
+.pin--left .pin__btn { flex-direction: row-reverse; transform: translate(calc(-100% + 13px), -50%); text-align: right; }
+.pin__dot { position: relative; width: 26px; height: 26px; flex: none; border-radius: 50%; background: radial-gradient(circle, #fff 0 4px, rgba(255, 255, 255, 0.28) 5px, transparent 13px); }
+.pin__dot::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.8); animation: ping 2.6s var(--ease) infinite; }
+.pin__card { display: flex; flex-direction: column; padding: 9px 14px 10px; border-radius: 14px; white-space: nowrap; color: #121418;
+  background: rgba(255, 255, 255, 0.92); box-shadow: 0 20px 50px -18px rgba(0, 0, 0, 0.45); transition: transform 0.35s var(--ease), background 0.35s; }
+.pin__name { font-size: 0.6rem; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: #9aa1ad; }
+.pin__info { font-size: 0.92rem; font-weight: 600; line-height: 1.2; }
+.pin.is-hover .pin__card, .pin__btn:hover .pin__card, .pin__btn:focus-visible .pin__card { transform: translateY(-4px); background: #fff; }
+@media (max-width: 760px) {
+  .pin__card { padding: 6px 10px 7px; border-radius: 11px; }
+  .pin__info { font-size: 0.8rem; }
+}
+
+/* ---------- Hall ---------- */
+.hub__intro h1, .hub__intro p { color: #fff; }
+.hub__intro .eyebrow { color: rgba(255, 255, 255, 0.75); }
+.shell--world .dock button { background: rgba(255, 255, 255, 0.9); color: #121418; border-color: transparent; }
+.shell--world .dock button small { color: #6b7280; }
+.shell--world .dock button:hover, .shell--world .dock button.is-on { background: #fff; border-color: transparent; }
+.shell--world .topbar { background: linear-gradient(180deg, rgba(8, 14, 26, 0.5), rgba(8, 14, 26, 0)); }
+
+/* ---------- surfaces dans le décor : plus sobres, collées à la photo ---------- */
+.sface { box-shadow: none; }
+.cab .sface__in { background: linear-gradient(160deg, rgba(36, 28, 22, 0.9), rgba(22, 17, 13, 0.94)); box-shadow: inset 0 0 0 1px rgba(226, 196, 151, 0.14); }
+.os .sface__in { background: #05070b; border-radius: 2px; }
+.tv .sface__in { background: rgba(6, 6, 8, 0.94); border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04), 0 0 90px rgba(255, 150, 70, 0.12); }
+.headboard .sface__in { background: rgba(10, 9, 9, 0.94); border-radius: 2px; }
+
+/* ---------- Voiture (VANTA R) ---------- */
+.garage { position: absolute; inset: 0; pointer-events: none; color: #fff; }
+.garage > * { pointer-events: auto; }
+.garage__id { position: absolute; left: 4.2vw; top: 96px; max-width: 46vw; }
+.garage__name { margin: 0; font-family: var(--font-ui); font-weight: 300; font-size: clamp(2rem, 4.6vw, 4rem); letter-spacing: -0.02em; line-height: 1; }
+.garage__sel { font: 300 clamp(1.6rem, 3.6vw, 3rem) var(--font-ui); color: #fff; background: none; border: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.25); padding: 0 6px 4px 0; cursor: pointer; }
+.garage__sel option { color: #121418; }
+.garage__sub { margin: 10px 0 0; color: rgba(255, 255, 255, 0.6); font-size: 0.9rem; letter-spacing: 0.02em; }
+.garage__cards { position: absolute; right: 4.2vw; top: 96px; width: min(340px, 30vw); display: flex; flex-direction: column; gap: 12px; }
+.vcard { display: flex; flex-direction: column; gap: 2px; padding: 16px 18px; border-radius: 20px; color: #121418; background: rgba(255, 255, 255, 0.94); box-shadow: 0 20px 50px -18px rgba(0, 0, 0, 0.6); }
+.vcard__k { font-size: 0.62rem; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: #9aa1ad; }
+.vcard strong { font-size: 1.7rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.vcard strong.is-late { color: #c2412d; }
+.vcard small { color: #6b7280; font-size: 0.76rem; }
+.vcard p { margin: 6px 0 10px; color: #4b5260; font-size: 0.86rem; line-height: 1.5; }
+.vrow { display: flex; gap: 10px; justify-content: space-between; padding: 7px 0; border-top: 1px solid #eef0f3; font-size: 0.84rem; }
+.vrow span:first-child { flex: 1; } .vrow span { color: #4b5260; } .vrow b { font-weight: 600; }
+.garage__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.garage .btn { color: #121418; border-color: #d9dce2; background: #fff; }
+.garage .btn-gold { background: #121418; color: #fff; border-color: #121418; }
+.garage__steps { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); backdrop-filter: blur(14px); }
+.garage__steps button { display: flex; align-items: center; gap: 8px; padding: 9px 16px; border: 0; border-radius: 999px; background: none; color: rgba(255, 255, 255, 0.7); cursor: pointer; font-size: 0.86rem; transition: all 0.35s var(--ease); white-space: nowrap; }
+.garage__steps button i { font-style: normal; font-size: 0.66rem; opacity: 0.6; }
+.garage__steps button.is-on { background: #fff; color: #121418; }
+.garage__next { width: 38px; height: 38px; justify-content: center; padding: 0 !important; background: #fff !important; color: #121418 !important; }
+.garage__next:hover { transform: translateX(3px); }
+.garage--flat { position: static; color: var(--text); display: flex; flex-direction: column; gap: 12px; }
+.garage--flat > * { position: static !important; transform: none !important; width: auto !important; max-width: none !important; }
+.garage--flat .garage__name { font-size: 1.8rem; }
+.garage--flat .garage__sub { color: var(--text-dim); }
+.garage--flat .garage__cards { gap: 10px; }
+.garage--flat .garage__steps { order: -1; justify-content: space-between; }
+.garage--flat .garage__steps button { padding: 8px 10px; font-size: 0.8rem; }
+.garage--flat .garage__sel { color: var(--text); }
+@media (max-width: 1100px) and (min-width: 761px) { .garage__cards { width: 300px; } .garage__id { max-width: 40vw; } }
+
+@media (prefers-reduced-motion: reduce) { .stage__fire i, .pin__dot::after { animation: none; } }
+:root[data-reduce-motion='true'] .stage__fire i { animation: none; }
+
+.sface.sface--flat { visibility: visible; position: static; transform: none; }
+.sface--flat .mini__d { aspect-ratio: auto; padding: 9px 0; }

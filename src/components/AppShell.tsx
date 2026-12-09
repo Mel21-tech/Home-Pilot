@@ -61,7 +61,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }), [user?.id, loc.pathname]);
 
   return (
-    <div className={`shell ${inWorld ? 'shell--world' : ''} ${inWorld && loc.pathname !== '/' ? 'shell--room' : ''}`}>
+    <div className={`shell ${inWorld ? 'shell--world' : 'shell--panel'} ${inWorld && loc.pathname !== '/' ? 'shell--room' : ''}`}>
       <SceneLayer />
       <header className="topbar">
         <button className="topbar__brand" onClick={() => nav('/')} aria-label="Accueil"><LogoLockup size={34} /></button>

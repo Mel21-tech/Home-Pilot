@@ -22,6 +22,7 @@ const Projects = lazy(() => import('./modules/Projects'));
 const Personal = lazy(() => import('./modules/Personal'));
 const Messages = lazy(() => import('./modules/Messages'));
 const Notifications = lazy(() => import('./modules/Notifications'));
+const Room = lazy(() => import('./pages/Rooms'));
 const Living = lazy(() => import('./modules/Home').then((m) => ({ default: m.LivingPage })));
 const Kitchen = lazy(() => import('./modules/Home').then((m) => ({ default: m.KitchenPage })));
 
@@ -76,6 +77,8 @@ function AnimatedRoutes() {
         <Suspense fallback={<Boot />}>
           <Routes location={loc}>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/piece/:room" element={<Room />} />
+            <Route path="/voiture" element={<Room />} />
             <Route path="/classique" element={<Classic />} />
             <Route path="/espace/:slug" element={<Space />} />
             <Route path="/finances" element={<Finance />} />

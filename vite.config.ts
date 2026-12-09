@@ -27,6 +27,6 @@ export default defineConfig({
   preview: { headers: JSON.parse(readFileSync(new URL('./security-headers.json', import.meta.url), 'utf8')) },
   build: {
     chunkSizeWarningLimit: 1600,
-    rollupOptions: { output: { manualChunks: (id) => (/three|@react-three|postprocessing/.test(id) ? 'three' : undefined) } },
+    rollupOptions: { output: { manualChunks: (id) => (/node_modules[\\/](three|@react-three|postprocessing)[\\/]/.test(id) ? 'three' : undefined) } },
   },
 });

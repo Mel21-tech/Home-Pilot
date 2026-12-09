@@ -9,6 +9,8 @@ import type { ActivityData, EventData, GoalData, RecurringData, SessionData, Tas
 import type { WidgetKind } from '../lib/prefs';
 import { goalProgress, toggleTask } from '../modules/shared';
 import { Progress } from './ui';
+import { useNotifications } from '../lib/notifications';
+import { askAssistant } from './Assistant';
 
 function greeting() {
   const h = new Date().getHours();
@@ -25,7 +27,8 @@ export function WidgetContent({ kind }: { kind: WidgetKind }) {
     case 'goals': return <Goals />;
     case 'activities': return <Activities />;
     case 'reminders': return <Reminders />;
-    case 'notifications': return <div className="w-empty"><p>Le centre de notifications arrive en Phase 3.</p><span className="pill">Phase 3</span></div>;
+    case 'notifications': return <Notifs />;
+    case 'program': return <Program />;
   }
 }
 
@@ -108,4 +111,34 @@ function Reminders() {
   const dl = useDeadlines(30).filter((d) => d.source !== 'Tâche').slice(0, 4);
   if (!dl.length) return <Empty text="Aucun rappel ni échéance dans les 30 jours." />;
   return <div className="w-list">{dl.map((d) => <div key={d.id} className="w-line" onClick={(e) => { e.stopPropagation(); nav(d.route); }}><span className={`tag ${d.overdue ? 'tag--danger' : ''}`}>{relDay(d.date)}</span><strong>{d.title}</strong></div>)}<small className="muted">{fShort(parse(today()))} → 30 jours</small></div>;
+}
+
+function Notifs() {
+  const nav = useNavigate();
+  const list = useNotifications().filter((n) => !n.read && !n.archived && !n.done).slice(0, 4);
+  if (!list.length) return <Empty text="Vous êtes à jour." />;
+  return <div className="w-list">{list.map((n) => <div key={n.key} className="w-line" onClick={(e) => { e.stopPropagation(); nav(n.route); }}><span className={`notif__dot ${n.priority === 'high' ? 'is-high' : ''}`} /><strong>{n.title}</strong></div>)}</div>;
+}
+
+/** Tableau de bord intelligent : programme du jour hiérarchisé. */
+function Program() {
+  const me = useMe();
+  const nav = useNavigate();
+  const occ = useUpcoming(1).filter((o) => sameDay(o.start, new Date()) && (!o.item.data.participants?.length || o.item.data.participants.includes(me.id)));
+  const tasks = useKind<TaskData>('task').filter((t) => !t.data.done && (!t.data.assignee || t.data.assignee === me.id) && t.data.due && t.data.due <= today());
+  const high = useNotifications().filter((n) => n.priority === 'high' && !n.done && !n.archived && n.category !== 'calendrier' && n.category !== 'tâches');
+  type Row = { k: string; when: string; label: string; tone?: string; route: string; sort: number };
+  const rows: Row[] = [
+    ...high.map((n) => ({ k: n.key, when: '!', label: n.title, tone: 'tag--danger', route: n.route, sort: 0 })),
+    ...tasks.filter((t) => t.data.due! < today()).map((t) => ({ k: t.id, when: 'Retard', label: t.data.title, tone: 'tag--danger', route: '/espace/quotidien', sort: 1 })),
+    ...occ.map((o) => ({ k: o.item.id + o.start.getTime(), when: o.item.data.all_day ? 'Journée' : fTime(o.start), label: o.item.data.title, route: '/espace/calendrier', sort: 2 + o.start.getHours() / 100 })),
+    ...tasks.filter((t) => t.data.due === today()).map((t) => ({ k: t.id, when: 'Auj.', label: t.data.title, tone: t.data.priority === 'haute' ? 'tag--gold' : '', route: '/espace/quotidien', sort: t.data.priority === 'haute' ? 1.5 : 3 })),
+  ].sort((a, b) => a.sort - b.sort);
+  return (
+    <div className="w-list">
+      {rows.length ? rows.slice(0, 6).map((r) => <div key={r.k} className="w-line" onClick={(e) => { e.stopPropagation(); nav(r.route); }}><span className={`tag ${r.tone ?? ''}`}>{r.when}</span><strong>{r.label}</strong></div>)
+        : <p className="muted" style={{ margin: 0 }}>Journée libre : rien d’urgent ni de prévu.</p>}
+      <button className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={(e) => { e.stopPropagation(); askAssistant('Propose-moi un programme pour aujourd’hui, en hiérarchisant les priorités.'); }}>Programme détaillé par l’assistant</button>
+    </div>
+  );
 }

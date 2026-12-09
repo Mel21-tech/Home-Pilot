@@ -228,7 +228,8 @@ export function HistoryList({ itemId }: { itemId: string }) {
 }
 
 /* ---------------- Liste de contrôle éditable ---------------- */
-export interface CheckItem { id: string; label: string; done: boolean; note?: string }
+import type { CheckItem } from '../lib/model';
+export type { CheckItem } from '../lib/model';
 export function Checklist({ items, onChange, placeholder = 'Ajouter…' }: { items: CheckItem[]; onChange: (v: CheckItem[]) => void; placeholder?: string }) {
   const [txt, setTxt] = useState('');
   const add = () => { if (!txt.trim()) return; onChange([...items, { id: crypto.randomUUID(), label: txt.trim(), done: false }]); setTxt(''); };

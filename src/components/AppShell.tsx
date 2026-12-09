@@ -6,11 +6,15 @@ import { useAuth } from '../lib/auth';
 import { useUserPrefs } from '../lib/prefs';
 import { Assistant } from './Assistant';
 import { Avatar } from './Avatar';
-import { ConfirmHost, ToastHost } from './ui';
+import { ConfirmHost, ToastHost, toast } from './ui';
+import { SearchHost, useSearch } from './Search';
+import { RecoveryModal, SyncBadge, useOnlineToasts } from './Sync';
+import { unreadCount, useAutomationRunner, useNotifications, useNotifPrefs, useSystemNotifications } from '../lib/notifications';
+import { onRemote, useData } from '../lib/data';
 
 const NAV = [
   { to: '/', label: 'Maison', icon: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
-  { to: '/classique', label: 'Vue classique', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
+  { to: '/messages', label: 'Messages', icon: 'M4 5h16v11H8l-4 4zM8 9h8M8 12h5' },
   { to: '/finances', label: 'Finances', icon: 'M4 19h16M7 15V9M12 15V5M17 15v-4' },
   { to: '/projets', label: 'Projets', icon: 'M4 6h16M4 12h10M4 18h6M18 14l2 2-4 4-2-2z' },
   { to: '/notifications', label: 'Notifications', icon: 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0' },
@@ -37,6 +41,20 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => setMenu(false), [loc.pathname]);
 
+  // Phase 3 : notifications, automatisations, messages entrants
+  const notifs = useNotifications();
+  const [nprefs] = useNotifPrefs();
+  const badge = unreadCount(notifs);
+  useAutomationRunner();
+  useSystemNotifications(notifs, nprefs);
+  useOnlineToasts();
+  useEffect(() => onRemote((row, type) => {
+    if (type !== 'INSERT' || row.owner_id === user?.id || (row.kind !== 'message' && row.kind !== 'comment')) return;
+    if (loc.pathname === '/messages') return;
+    const who = useData.getState().members.find((m) => m.id === row.owner_id)?.name ?? 'Nouveau message';
+    toast(`${who} : ${String((row.data as { body?: string }).body ?? 'pièce jointe').slice(0, 60)}`);
+  }), [user?.id, loc.pathname]);
+
   return (
     <div className="shell">
       <header className="topbar">
@@ -44,11 +62,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         <nav className="topbar__nav">
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to} end className={({ isActive }) => (isActive ? 'is-on' : '')}>
-              {n.label}
+              {n.label}{n.to === '/notifications' && badge > 0 && <span className="nav-badge">{badge}</span>}
             </NavLink>
           ))}
         </nav>
         <div className="topbar__right">
+          <SyncBadge />
+          <button className="icon-btn" onClick={() => useSearch.getState().setOpen(true)} aria-label="Rechercher (Ctrl+K)" title="Rechercher (Ctrl+K)"><Icon d="M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM20 20l-4-4" size={18} /></button>
           <button className="me" onClick={() => setMenu((v) => !v)} aria-expanded={menu}>
             {user && <Avatar user={user} size={34} />}
             <span className="me__name">{user?.name}</span>
@@ -61,7 +81,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <small>{user?.email}</small>
                   <span className="pill" style={{ marginTop: 6 }}><i className="dot" style={{ background: user?.color }} />{user?.status}</span>
                 </div>
-                <button onClick={() => nav('/reglages')}>Profil & personnalisation</button>
+                <button onClick={() => nav('/classique')}>Vue classique</button>
+                <button onClick={() => nav('/notifications')}>Notifications & automatisations</button>
+                <button onClick={() => nav('/reglages')}>Profil, sauvegardes & sécurité</button>
                 <button onClick={() => signOut()}>Se déconnecter</button>
               </motion.div>
             )}
@@ -75,7 +97,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <nav className="tabbar">
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} end className={({ isActive }) => (isActive ? 'is-on' : '')}>
-            <Icon d={n.icon} /><span>{n.label.replace('Vue ', '')}</span>
+            <span style={{ position: 'relative' }}><Icon d={n.icon} />{n.to === '/notifications' && badge > 0 && <span className="nav-badge nav-badge--dot">{badge}</span>}</span><span>{n.label}</span>
           </NavLink>
         ))}
       </nav>
@@ -83,6 +105,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Assistant />
       <ConfirmHost />
       <ToastHost />
+      <SearchHost />
+      <RecoveryModal />
     </div>
   );
 }

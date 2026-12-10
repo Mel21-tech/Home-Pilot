@@ -27,5 +27,8 @@ export function useCarLook() {
     else await db.create<CarLook>('car_config', next);
   };
   const select = (id: string) => { try { localStorage.setItem(KEY, id); } catch { /* */ } useSel.setState({ id }); };
-  return { look, save, vehicle, vehicles, select };
+  // 2e voiture du foyer (couples) : garée plus loin dans l'allée
+  const other = vehicles.find((v) => v.id !== vehicle?.id);
+  const look2: CarLook | null = other ? { ...DEFAULT, ...(other.data.look ?? { color: 'blanc' }) } : null;
+  return { look, look2, save, vehicle, vehicles, select };
 }

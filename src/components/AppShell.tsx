@@ -87,8 +87,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <small>{user?.email}</small>
                   <span className="pill" style={{ marginTop: 6 }}><i className="dot" style={{ background: user?.color }} />{user?.status}</span>
                 </div>
-                <button onClick={() => nav('/classique')}>Vue classique</button>
-                <button onClick={() => nav('/notifications')}>Notifications & automatisations</button>
                 <button onClick={() => nav('/reglages')}>Profil, sauvegardes & sécurité</button>
                 <button onClick={() => signOut()}>Se déconnecter</button>
               </motion.div>

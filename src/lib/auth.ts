@@ -51,17 +51,34 @@ function translate(msg: string) {
   return msg;
 }
 
+/**
+ * Profil de l'utilisateur connecté.
+ * La session est lue sur l'appareil (getSession, qui la renouvelle toute seule) et non
+ * revérifiée sur le réseau : un réseau lent ou coupé au retour dans l'app ne doit jamais
+ * déconnecter. Le profil est gardé en cache pour la même raison.
+ */
+const PROFILE_CACHE = 'hp.profile.';
 async function loadSupabaseProfile(): Promise<Profile | null> {
   if (!supabase) return null;
-  const { data } = await supabase.auth.getUser();
-  const u = data.user;
+  const { data } = await supabase.auth.getSession();
+  const u = data.session?.user;
   if (!u) return null;
-  const { data: p } = await supabase.from('profiles').select('*').eq('id', u.id).maybeSingle();
-  return {
-    id: u.id, email: u.email ?? '',
-    name: p?.name ?? (u.user_metadata?.name as string) ?? 'Membre',
-    avatar: p?.avatar_url ?? undefined, color: p?.color ?? PALETTE[0], status: p?.status ?? 'Disponible',
-  };
+  const fallback: Profile = { id: u.id, email: u.email ?? '', name: (u.user_metadata?.name as string) ?? 'Membre', color: PALETTE[0], status: 'Disponible' };
+  let cached: Profile | null = null;
+  try { cached = JSON.parse(localStorage.getItem(PROFILE_CACHE + u.id) || 'null'); } catch { /* */ }
+  try {
+    const { data: p, error } = await supabase.from('profiles').select('*').eq('id', u.id).maybeSingle();
+    if (error) throw error;
+    const prof: Profile = {
+      id: u.id, email: u.email ?? '',
+      name: p?.name ?? fallback.name,
+      avatar: p?.avatar_url ?? undefined, color: p?.color ?? PALETTE[0], status: p?.status ?? 'Disponible',
+    };
+    try { localStorage.setItem(PROFILE_CACHE + u.id, JSON.stringify(prof)); } catch { /* */ }
+    return prof;
+  } catch {
+    return cached ?? fallback; // hors ligne : on reste connecté avec le dernier profil connu
+  }
 }
 
 export const useAuth = create<AuthState>((set, get) => ({
@@ -86,10 +103,14 @@ export const useAuth = create<AuthState>((set, get) => ({
   async init() {
     if (supabase) {
       set({ user: await loadSupabaseProfile(), ready: true });
-      supabase.auth.onAuthStateChange(async (event) => {
+      supabase.auth.onAuthStateChange((event, session) => {
         if (event === 'PASSWORD_RECOVERY') set({ recovery: true });
-        const user = await loadSupabaseProfile();
-        if (user?.id !== get().user?.id || event === 'USER_UPDATED') set({ user });
+        // Seule une vraie déconnexion fait sortir de l'app (pas un renouvellement de jeton raté ou un réseau absent).
+        if (event === 'SIGNED_OUT') { set({ user: null }); return; }
+        if (!session?.user) return;
+        if (session.user.id === get().user?.id && event !== 'USER_UPDATED') return;
+        // différé : Supabase déconseille d'attendre un appel Supabase dans ce rappel (risque de blocage)
+        setTimeout(() => { loadSupabaseProfile().then((user) => { if (user) set({ user }); }); }, 0);
       });
       return;
     }

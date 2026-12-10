@@ -436,3 +436,31 @@
 }
 /* les cartes « aujourd'hui » se font défiler au doigt (la couche maison laissait passer les touches) */
 .shell--world .shell__main .hub__today { pointer-events: auto; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+
+/* =====================================================================
+ * Fluidité sur téléphone : le flou d'arrière-plan (backdrop-filter) est
+ * recalculé à chaque image pendant le défilement, sur chaque carte. Sur
+ * écran tactile on le remplace par des fonds pleins, visuellement proches.
+ * ===================================================================== */
+@media (hover: none) and (pointer: coarse), (max-width: 760px) {
+  .card, .dock button, .toast, .sheet, .glass-room, .hub__today button, .room__back, .room__full, .garage__cars button, .assistant-fab, .tabbar, .topbar__nav {
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  }
+  .card { background: linear-gradient(160deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015)), #121620; }
+  .sheet, .glass-room, .glass-room--wide { background: #0b0e15 !important; }
+  .hub__today button { background: linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025)), #10131a !important; }
+  .room__back, .room__full { background: rgba(10, 12, 18, 0.72); }
+  .shell--panel .shell__main > div::before { backdrop-filter: none; -webkit-backdrop-filter: none; background: #0b0e15; }
+  .modal-back { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(2, 4, 9, 0.8); }
+  /* défilement natif fluide, sans « rebond » qui entraîne la page */
+  .sheet__body, .glass-room__body, .notes__list, .scroll-y { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  /* animations décoratives continues coupées pendant l'usage */
+  .assistant-fab__ring { animation: none; }
+}
+@media (hover: none) and (pointer: coarse), (max-width: 760px) { :root[data-theme='light'] .card { background: rgba(255, 255, 255, 0.94); } .tabbar { background: rgba(10, 12, 18, 0.96) !important; } :root[data-theme='light'] .tabbar { background: rgba(250, 247, 242, 0.97) !important; } }
+@media (hover: none) and (pointer: coarse), (max-width: 760px) {
+  .pin__dot::after { animation: none; opacity: 0.5; }
+  .stage--hub .stage__backdrop { display: none !important; }
+  .stage--hub .stage__layer { background: #090b10 !important; }
+  .stage__plate, .pin { will-change: auto; }
+}

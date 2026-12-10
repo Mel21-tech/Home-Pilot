@@ -19,7 +19,12 @@ export default defineConfig({
         name: 'Home Pilot', short_name: 'Home Pilot', lang: 'fr',
         description: 'Le centre de pilotage de votre vie à deux.',
         theme_color: '#05070d', background_color: '#05070d', display: 'standalone', start_url: './',
-        icons: [{ src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+        ],
       },
     }),
   ],

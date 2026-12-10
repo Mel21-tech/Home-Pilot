@@ -27,9 +27,9 @@ registerRoute(({ url }) => url.origin === self.location.origin && url.pathname.i
 self.addEventListener('message', (e) => { if (e.data?.type === 'SKIP_WAITING') self.skipWaiting(); });
 
 self.addEventListener('push', (event) => {
-  let data: { title?: string; body?: string; route?: string } = {};
+  let data: { title?: string; body?: string; route?: string; tag?: string } = {};
   try { data = event.data?.json() ?? {}; } catch { data = { body: event.data?.text() }; }
-  event.waitUntil(self.registration.showNotification(data.title ?? 'Home Pilot', { body: data.body, icon: 'favicon.svg', badge: 'favicon.svg', data: { route: data.route ?? '/' } }));
+  event.waitUntil(self.registration.showNotification(data.title ?? 'Home Pilot', { body: data.body, icon: 'icon-192.png', badge: 'icon-192.png', tag: data.tag, data: { route: data.route ?? '/' } }));
 });
 
 self.addEventListener('notificationclick', (event) => {

@@ -43,6 +43,15 @@ interface DataState {
   regenerateCode: () => Promise<void>;
 }
 
+/** Prévient le serveur qu'un élément vient d'être créé : il envoie la notification push aux autres (sans bloquer). */
+function pingPush(id: string, reason?: string) {
+  if (!supabase || !import.meta.env.VITE_VAPID_PUBLIC_KEY) return;
+  supabase.auth.getSession().then(({ data }) => {
+    const token = data.session?.access_token; if (!token) return;
+    fetch('/api/notify', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ id, reason }) }).catch(() => {});
+  }).catch(() => {});
+}
+
 export const useData = create<DataState>((set, get) => ({
   household: null, members: [], items: {}, status: 'idle', offline: false, pending: 0, conflicts: [],
 
@@ -270,6 +279,7 @@ export const db = {
         useData.setState((s) => { const n = { ...s.items }; delete n[item.id]; return { items: n }; }); throw new Error(error.message);
       }
       serverVersion.set(item.id, item.updated_at);
+      if (['message', 'comment', 'task', 'event'].includes(kind)) pingPush(item.id);
     } else persistLocal(item as Item, 'created');
     return item;
   },
@@ -288,6 +298,8 @@ export const db = {
         useData.setState((s) => ({ items: { ...s.items, [id]: cur } })); throw new Error(res.error.message);
       }
       if (res.data?.updated_at) serverVersion.set(id, res.data.updated_at);
+      const a = (patch as { assignee?: string | null }).assignee;
+      if (cur.kind === 'task' && a && a !== (cur.data as { assignee?: string | null }).assignee) pingPush(id, 'assign');
     } else persistLocal(next, 'updated');
   },
 

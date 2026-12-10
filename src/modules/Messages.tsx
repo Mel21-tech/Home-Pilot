@@ -58,16 +58,27 @@ export default function MessagesPage() {
     const el = chatRef.current; if (!el) return;
     const fit = () => {
       const r = el.getBoundingClientRect();
+      const vh = window.visualViewport?.height ?? innerHeight;
+      let bottom = vh - 12;
       const tab = document.querySelector('.tabbar');
-      const tabTop = tab && getComputedStyle(tab).display !== 'none' ? tab.getBoundingClientRect().top - 10 : innerHeight - 16;
-      const box = el.closest('.glass-room, .sheet');
-      const boxBottom = box ? box.getBoundingClientRect().bottom - 14 : innerHeight;
-      el.style.height = `${Math.max(320, Math.min(tabTop, boxBottom, innerHeight - 16) - r.top)}px`;
+      if (tab) { const tr = tab.getBoundingClientRect(); const cs = getComputedStyle(tab);
+        if (cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.1 && tr.height > 0 && tr.top < vh) bottom = Math.min(bottom, tr.top - 10); }
+      // tout parent qui coupe (overflow) limite aussi la hauteur
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        const cs = getComputedStyle(p);
+        if (/(hidden|auto|scroll|clip)/.test(cs.overflowY)) {
+          const pr = p.getBoundingClientRect();
+          if (pr.height > 0) bottom = Math.min(bottom, pr.bottom - parseFloat(cs.paddingBottom || '0') - 4);
+        }
+      }
+      el.style.height = `${Math.max(260, Math.floor(bottom - r.top))}px`;
     };
     fit();
-    const t = [setTimeout(fit, 400), setTimeout(fit, 1200)];
+    const t = [setTimeout(fit, 400), setTimeout(fit, 900), setTimeout(fit, 1600), setTimeout(fit, 2600)];
     addEventListener('resize', fit);
-    return () => { t.forEach(clearTimeout); removeEventListener('resize', fit); };
+    window.visualViewport?.addEventListener('resize', fit);
+    const ro = new ResizeObserver(fit); if (el.parentElement) ro.observe(el.parentElement);
+    return () => { t.forEach(clearTimeout); removeEventListener('resize', fit); window.visualViewport?.removeEventListener('resize', fit); ro.disconnect(); };
   }, [params.get('c')]);
 
   const muted = state.muted.includes(conv.id);

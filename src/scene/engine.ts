@@ -49,9 +49,13 @@ function base(aspect: number) {
   return { vw, vh, W, H: W / aspect };
 }
 /** Téléphone : toute la maison tient en largeur (on rogne 4 % de chaque côté), juste sous la barre du haut. */
-const HUB_FIT = 0.92, HUB_TOP = 64;
+const HUB_FIT = 0.92;
+// hauteur de la zone de l'heure / batterie (appli installée sur iPhone)
+let safeTop = -1;
+const readSafeTop = () => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none'; document.body.appendChild(d); const h = d.getBoundingClientRect().height; d.remove(); return h; };
+const hubTop = () => { if (safeTop < 0 && typeof document !== 'undefined' && document.body) safeTop = readSafeTop(); return 64 + Math.max(0, safeTop); };
 /** Ancre verticale : sur téléphone, en pièce, le sujet monte au-dessus du panneau du bas. */
-const anchorY = () => { const v = useScene.getState().view; if (compact && v === 'hub') { const { vw, vh, W, H } = base(SCENES.global.aspect); const h = H * (vw / (W * HUB_FIT)); return (HUB_TOP + h / 2) / vh; } if (compact && roomMode === 'dock' && v !== 'car') return 0.155; return compact && v === 'car' ? 0.3 : compact && roomMode === 'focus' && SURFACE_VIEWS.includes(v) ? 0.3 : 0.5; };
+const anchorY = () => { const v = useScene.getState().view; if (compact && v === 'hub') { const { vw, vh, W, H } = base(SCENES.global.aspect); const h = H * (vw / (W * HUB_FIT)); return (hubTop() + h / 2) / vh; } if (compact && roomMode === 'dock' && v !== 'car') return 0.155; return compact && v === 'car' ? 0.3 : compact && roomMode === 'focus' && SURFACE_VIEWS.includes(v) ? 0.3 : 0.5; };
 function place(aspect: number, cam: Cam, par = true) {
   const { vw, vh, W, H } = base(aspect);
   const Wz = W * cam.z, Hz = H * cam.z;

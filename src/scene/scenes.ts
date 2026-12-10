@@ -23,11 +23,13 @@ export interface SceneDef {
   /** la voiture du foyer est posée sur la photo : centre x, bas des roues y, largeur (fractions).
    *  `scene` : version préparée pour la photo (lumière, ombre portée, phares la nuit) ; sinon détourage brut (studio). */
   car?: { cx: number; bottom: number; w: number; scene?: boolean };
+  /** place de la 2e voiture du foyer (plus loin dans l'allée, devant le garage) */
+  car2?: { cx: number; bottom: number; w: number };
 }
 
 const A = 2720 / 1536, B = 1680 / 944;
 export const SCENES: Record<SceneId, SceneDef> = {
-  global: { aspect: B, night: true, car: { cx: 0.215, bottom: 0.705, w: 0.115, scene: true } },
+  global: { aspect: B, night: true, car: { cx: 0.215, bottom: 0.705, w: 0.115, scene: true }, car2: { cx: 0.137, bottom: 0.648, w: 0.108 } },
   hall: { aspect: A, night: true },
   office: { aspect: B, night: true, focus: [0.41, 0.35, 0.571, 0.515], fill: 0.96 },
   kitchen: { aspect: B, night: true, focus: [0.235, 0.09, 0.765, 0.44] },
@@ -72,8 +74,7 @@ export const HOTSPOTS: { id: string; at: Pt }[] = [
 /** Plans de la voiture (façon VANTA R) sur le fond studio. */
 export const CAR_SHOTS = {
   profil: { scene: 'studio' as SceneId, focus: [0.1, 0.12, 0.9, 0.88] as Rect },
-  entretien: { scene: 'studio' as SceneId, focus: [0.24, 0.5, 0.5, 0.84] as Rect },
-  face: { scene: 'studio' as SceneId, focus: [0.14, 0.4, 0.44, 0.74] as Rect },
+  entretien: { scene: 'studio' as SceneId, focus: [0.1, 0.12, 0.9, 0.88] as Rect },
   style: { scene: 'studio' as SceneId, focus: [0.1, 0.12, 0.9, 0.88] as Rect },
 };
 export type CarShot = keyof typeof CAR_SHOTS;

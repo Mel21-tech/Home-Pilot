@@ -8,7 +8,7 @@ import { addDays, fShort, fTime, relDay, sameDay, startOfWeek, today, ymd } from
 import { unreadCount, useNotifications } from '../lib/notifications';
 import type { EventData, ProjectData, ReminderData, SessionData, TaskData, TripData, TransactionData } from '../lib/types';
 import { useCarLook } from '../world/carLook';
-import { HOTSPOTS, carKey } from './scenes';
+import { HOTSPOTS, carKey, nightSrc, src } from './scenes';
 import { stage, toScreen } from './engine';
 import { useScene, type ViewId } from './store';
 import { ROOMS, isNightHour, panelSceneFor, roomByRoute, roomByView } from './rooms';
@@ -30,12 +30,12 @@ export function SceneLayer() {
   const rootRef = useRef<HTMLDivElement>(null);
   const reduced = prefs.motion === 'off' || prefersReducedMotion();
   const night = useNight(prefs.ambiance);
-  const { look } = useCarLook();
+  const { look, look2 } = useCarLook();
 
   useEffect(() => stage.mount(rootRef.current!), []);
   useEffect(() => stage.setReduced(reduced), [reduced]);
   useEffect(() => { stage.setNight(night); useScene.setState({ night }); }, [night]);
-  useEffect(() => stage.setCar(carKey(look.body, look.color)), [look.body, look.color]);
+  useEffect(() => stage.setCar(carKey(look.body, look.color), look2 ? carKey(look2.body, look2.color) : ''), [look.body, look.color, look2?.body, look2?.color]);
 
   // La route décide de la vue : vue globale, pièce, ou module en panneau sur une photo
   useEffect(() => {
@@ -54,13 +54,14 @@ export function SceneLayer() {
 
   // Téléphone : glisser pour parcourir la vue globale et le hall
   const drag = useRef<{ x: number } | null>(null);
-  const canDrag = (view === 'hub' || view === 'hall') && arrived === view;
+  const canDrag = view === 'hall' && arrived === view;
 
   return (
     <div className={`stage stage--${view} ${night ? 'is-night' : ''}`}
       onPointerDown={(e) => { if (canDrag && e.pointerType !== 'mouse') drag.current = { x: e.clientX }; }}
       onPointerMove={(e) => { if (drag.current) { stage.drag(e.clientX - drag.current.x); drag.current.x = e.clientX; } }}
       onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
+      <div className="stage__backdrop" aria-hidden><i style={{ backgroundImage: `url(${src('global')})` }} /><i className="is-n" style={night ? { backgroundImage: `url(${nightSrc('global')})` } : undefined} /></div>
       <div ref={rootRef} className="stage__layers" />
       <div className="stage__tint" />
       <div id="surface-root" className="stage__surfaces" />
@@ -109,8 +110,9 @@ function Pins({ show }: { show: boolean }) {
   );
 }
 
-type PinInfo = { text: string; alert?: number };
-function usePinInfo(): Record<string, PinInfo> {
+export type PinInfo = { text: string; alert?: number };
+/** Infos vivantes de chaque lieu (texte court + voyant). */
+export function usePinInfo(): Record<string, PinInfo> {
   const me = useMe();
   const tasks = useKind<TaskData>('task');
   const events = useKind<EventData>('event');

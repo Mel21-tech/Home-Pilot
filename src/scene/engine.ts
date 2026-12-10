@@ -10,7 +10,7 @@ import { useScene, type ViewId } from './store';
  * ===================================================================== */
 
 interface Cam { x: number; y: number; z: number }
-interface Layer { el: HTMLDivElement; plate: HTMLDivElement; img: HTMLImageElement; nightImg: HTMLImageElement; car: HTMLDivElement; carImg: HTMLImageElement; sprite: HTMLDivElement; spDay: HTMLImageElement; spNight: HTMLImageElement; scene: SceneId | null; cam: Cam }
+interface Layer { el: HTMLDivElement; plate: HTMLDivElement; img: HTMLImageElement; nightImg: HTMLImageElement; car: HTMLDivElement; carImg: HTMLImageElement; sprite: HTMLDivElement; spDay: HTMLImageElement; spNight: HTMLImageElement; sprite2: HTMLDivElement; sp2Day: HTMLImageElement; sp2Night: HTMLImageElement; scene: SceneId | null; cam: Cam }
 
 const OVERSCAN = 1.03; // marge pour le léger mouvement de « tête » (parallaxe)
 const ROOM_SCENE: Partial<Record<ViewId, SceneId>> = { hub: 'global', hall: 'hall', office: 'office', kitchen: 'kitchen', living: 'living', bedroom: 'bedroom', library: 'library', shed: 'shed', pool: 'pool', garden: 'garden', car: 'studio' };
@@ -36,7 +36,11 @@ const parallax = { x: 0, y: 0, cx: 0, cy: 0 };
 let raf = 0;
 let origin: { pt: Pt; screen: [number, number] } | null = null;
 let night = false;
+/** Cadrage des pièces : vue d'ensemble à l'arrivée, puis zoom sur le décor (cuisine) ou pièce décalée à côté du panneau. */
+let roomMode: 'overview' | 'focus' | 'dock' = 'overview';
+let dockPx = 0;
 let carKey = '';
+let carKey2 = '';
 
 /* ------------------------------ géométrie ----------------------------- */
 function base(aspect: number) {
@@ -45,7 +49,7 @@ function base(aspect: number) {
   return { vw, vh, W, H: W / aspect };
 }
 /** Ancre verticale : sur téléphone, en pièce, le sujet monte au-dessus du panneau du bas. */
-const anchorY = () => { const v = useScene.getState().view; return compact && SURFACE_VIEWS.includes(v) ? 0.3 : compact && v === 'car' ? 0.3 : 0.5; };
+const anchorY = () => { const v = useScene.getState().view; if (compact && v === 'hub') return 0.37; if (compact && roomMode === 'dock' && v !== 'car') return 0.1; return compact && v === 'car' ? 0.3 : compact && roomMode === 'focus' && SURFACE_VIEWS.includes(v) ? 0.3 : 0.5; };
 function place(aspect: number, cam: Cam, par = true) {
   const { vw, vh, W, H } = base(aspect);
   const Wz = W * cam.z, Hz = H * cam.z;
@@ -67,9 +71,22 @@ function fit(id: SceneId, r?: Rect, fill = SCENES[id].fill ?? 0.9): Cam {
 }
 function camFor(id: SceneId, view: ViewId = useScene.getState().view): Cam {
   if (view === 'panel') return { x: 0.5, y: 0.5, z: 1 };
-  if (id === 'global') return { x: compact ? 0.42 : 0.5, y: 0.5, z: 1 };
+  if (id === 'global') {
+    // téléphone en portrait : toute la maison d'un coup (plus besoin de glisser), fond flouté autour
+    if (compact && innerWidth / innerHeight < 0.8) { const { vw, W } = base(SCENES.global.aspect); return { x: 0.5, y: 0.5, z: vw / (W * 0.9) }; }
+    return { x: 0.5, y: 0.5, z: 1 };
+  }
   if (id === 'studio') { const sh = CAR_SHOTS[useScene.getState().carShot]; return fit('studio', sh.focus, compact ? 0.98 : 0.9); }
-  return fit(id, SCENES[id].focus);
+  const f = SCENES[id].focus;
+  if (roomMode === 'focus') return fit(id, f);
+  const fx = f ? (f[0] + f[2]) / 2 : 0.5, fy = f ? (f[1] + f[3]) / 2 : 0.5;
+  if (roomMode === 'dock') {
+    if (compact) return { x: fx, y: fy, z: 1.08 };
+    // la pièce reste visible à gauche du panneau : son centre d'intérêt au milieu de l'espace libre
+    const { vw, W } = base(SCENES[id].aspect); const z = 1.12;
+    return { x: fx + (vw / 2 - (vw - dockPx) / 2) / (W * z), y: fy, z };
+  }
+  return { x: 0.5, y: 0.5, z: 1 };
 }
 export function toScreen(pt: Pt): [number, number] | null {
   const L = layers?.[front];
@@ -110,25 +127,32 @@ function setScene(L: Layer, id: SceneId) {
   setNightImg(L);
   applyCar(L);
 }
+function placeSprite(el: HTMLDivElement, day: HTMLImageElement, nightEl: HTMLImageElement, c: { cx: number; bottom: number; w: number }, key: string, asp: number) {
+  Object.assign(el.style, {
+    left: `${(c.cx - c.w / 2 - CAR_SPRITE.left * c.w) * 100}%`,
+    width: `${CAR_SPRITE.width * c.w * 100}%`,
+    bottom: `${(1 - c.bottom - CAR_SPRITE.bottom * c.w * asp) * 100}%`,
+  });
+  const d = `/cars/scene/${key}-day.webp`;
+  if (day.getAttribute('src') !== d) day.src = d;
+  const n = night ? `/cars/scene/${key}-night.webp` : '';
+  if (n && nightEl.getAttribute('src') !== n) nightEl.src = n;
+  nightEl.style.display = n ? 'block' : 'none';
+}
 /** Voiture du foyer : version préparée pour la photo (vue globale) ou détourage brut (studio). */
 function applyCar(L: Layer) {
   const c = L.scene ? SCENES[L.scene].car : undefined;
   const sceneMode = !!c?.scene;
   L.car.style.display = c && carKey && !sceneMode ? 'block' : 'none';
   L.sprite.style.display = c && carKey && sceneMode ? 'block' : 'none';
+  if (!sceneMode) L.sprite2.style.display = 'none';
   if (!c || !carKey) return;
   if (sceneMode) {
     const asp = SCENES[L.scene!].aspect;
-    Object.assign(L.sprite.style, {
-      left: `${(c.cx - c.w / 2 - CAR_SPRITE.left * c.w) * 100}%`,
-      width: `${CAR_SPRITE.width * c.w * 100}%`,
-      bottom: `${(1 - c.bottom - CAR_SPRITE.bottom * c.w * asp) * 100}%`,
-    });
-    const d = `/cars/scene/${carKey}-day.webp`;
-    if (L.spDay.getAttribute('src') !== d) L.spDay.src = d;
-    const n = night ? `/cars/scene/${carKey}-night.webp` : '';
-    if (n && L.spNight.getAttribute('src') !== n) L.spNight.src = n;
-    L.spNight.style.display = n ? 'block' : 'none';
+    placeSprite(L.sprite, L.spDay, L.spNight, c, carKey, asp);
+    const c2 = SCENES[L.scene!].car2;
+    L.sprite2.style.display = c2 && carKey2 ? 'block' : 'none';
+    if (c2 && carKey2) placeSprite(L.sprite2, L.sp2Day, L.sp2Night, c2, carKey2, asp);
   } else {
     L.car.dataset.scene = L.scene!;
     Object.assign(L.car.style, { left: `${(c.cx - c.w / 2) * 100}%`, width: `${c.w * 100}%`, bottom: `${(1 - c.bottom) * 100}%` });
@@ -221,8 +245,10 @@ export const stage = {
       const spDay = document.createElement('img'); spDay.alt = ''; spDay.draggable = false; spDay.decoding = 'async';
       const spNight = document.createElement('img'); spNight.alt = ''; spNight.draggable = false; spNight.decoding = 'async'; spNight.className = 'stage__night';
       sprite.append(spDay, spNight);
-      plate.append(img, nightImg, sprite, car); d.append(plate); el.append(d);
-      return { el: d, plate, img, nightImg, car, carImg, sprite, spDay, spNight, scene: null, cam: { x: 0.5, y: 0.5, z: 1 } };
+      const sprite2 = sprite.cloneNode(true) as HTMLDivElement;
+      const [sp2Day, sp2Night] = Array.from(sprite2.children) as HTMLImageElement[];
+      plate.append(img, nightImg, sprite2, sprite, car); d.append(plate); el.append(d);
+      return { el: d, plate, img, nightImg, car, carImg, sprite, spDay, spNight, sprite2, sp2Day, sp2Night, scene: null, cam: { x: 0.5, y: 0.5, z: 1 } };
     };
     layers = [mk(), mk()];
     layers[0].el.style.zIndex = '2'; layers[1].el.style.opacity = '0';
@@ -244,8 +270,8 @@ export const stage = {
   setReduced(v: boolean) { reduced = v; },
   /** Jour / nuit : charge les photos de nuit ; le fondu est fait en CSS. */
   setNight(v: boolean) { night = v; layers?.forEach((L) => { setNightImg(L); applyCar(L); }); },
-  /** Voiture du foyer (`<silhouette>-<teinte>`). */
-  setCar(key: string) { carKey = key; layers?.forEach(applyCar); },
+  /** Voitures du foyer (`<silhouette>-<teinte>`) : la principale, et une 2e garée plus loin. */
+  setCar(key: string, key2 = '') { carKey = key; carKey2 = key2; layers?.forEach(applyCar); },
   surface: (id: SurfaceId) => (el: HTMLElement | null) => { if (el) { surfaces.set(id, el); const L = layers?.[front]; if (L?.scene) write(L); } else surfaces.delete(id); },
   pin: (id: string) => (el: HTMLElement | null) => { if (el) { pins.set(id, el); const L = layers?.[front]; if (L?.scene) write(L); } else pins.delete(id); },
   /** Mémorise le point d'où part la prochaine transition (point cliqué sur la vue globale). */
@@ -268,6 +294,7 @@ export const stage = {
     useScene.setState({ busy: true, arrived: null });
     const done = () => { if (g === gen) { useScene.setState({ busy: false, arrived: view }); tick(); } };
     const o = origin; origin = null;
+    roomMode = 'overview';
     const scene = sceneOf(view);
     const cam = camFor(scene, view);
     if (!L.scene) {
@@ -284,6 +311,15 @@ export const stage = {
       if (await circle(scene, cam, from)) done();
     }
     if (view === 'hub') ['hall', 'kitchen', 'living', 'office', 'bedroom'].forEach((s) => preload(s as SceneId));
+  },
+  /** Après la vue d'ensemble : zoom sur le décor (`focus`) ou pièce décalée à côté d'un panneau de `px` pixels (`dock`). */
+  async room(mode: 'focus' | 'dock', px = 0) {
+    if (!layers) return;
+    roomMode = mode; dockPx = px;
+    const L = layers[front]; if (!L.scene) return;
+    const g = ++gen; useScene.setState({ busy: true });
+    const ok = await pan(camFor(L.scene), 1300);
+    if (ok && g === gen) { useScene.setState({ busy: false }); tick(); }
   },
   /** Plans de la voiture (VANTA R) : profil, roue avant, face avant, style. */
   async car(shot: CarShot) {

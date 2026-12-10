@@ -24,7 +24,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!url || !service) return res.status(503).json({ error: 'SUPABASE_SERVICE_ROLE_KEY manquante' });
   const sb = createClient(url, service, { auth: { persistSession: false } });
 
-  const vapidPub = process.env.VITE_VAPID_PUBLIC_KEY, vapidPriv = process.env.VAPID_PRIVATE_KEY;
+  const vapidPub = process.env.VITE_VAPID_PUBLIC_KEY?.replace(/[\s"'`]/g, ''), vapidPriv = process.env.VAPID_PRIVATE_KEY?.replace(/[\s"'`]/g, '');
   const pushOn = !!(vapidPub && vapidPriv);
   if (pushOn) webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:contact@example.com', vapidPub!, vapidPriv!);
   const resend = process.env.RESEND_API_KEY, from = process.env.EMAIL_FROM || 'Home Pilot <onboarding@resend.dev>';

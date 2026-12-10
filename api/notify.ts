@@ -17,7 +17,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST uniquement' });
   const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const pub = process.env.VITE_VAPID_PUBLIC_KEY, priv = process.env.VAPID_PRIVATE_KEY;
+  const pub = process.env.VITE_VAPID_PUBLIC_KEY?.replace(/[\s"'`]/g, ''), priv = process.env.VAPID_PRIVATE_KEY?.replace(/[\s"'`]/g, '');
   if (!url || !service || !pub || !priv) return res.status(503).json({ error: 'Push non configuré' });
 
   const jwt = String(req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');

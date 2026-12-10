@@ -45,7 +45,7 @@ interface DataState {
 
 /** Prévient le serveur qu'un élément vient d'être créé : il envoie la notification push aux autres (sans bloquer). */
 function pingPush(id: string, reason?: string) {
-  if (!supabase || !import.meta.env.VITE_VAPID_PUBLIC_KEY) return;
+  if (!supabase) return;
   supabase.auth.getSession().then(({ data }) => {
     const token = data.session?.access_token; if (!token) return;
     fetch('/api/notify', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ id, reason }) }).catch(() => {});

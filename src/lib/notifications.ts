@@ -97,8 +97,9 @@ export function useSystemNotifications(list: NotifView[], prefs: NotifPrefs) {
 }
 
 /* ---------------- Push (serveur) ---------------- */
+import { VAPID_PUBLIC_KEY } from './vapid';
 // la clé est nettoyée (espaces, retours à la ligne, guillemets collés par erreur dans Vercel)
-const VAPID = ((import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined) ?? '').replace(/[\s"'`]/g, '').replace(/^VITE_VAPID_PUBLIC_KEY=/, '') || undefined;
+const VAPID: string | undefined = VAPID_PUBLIC_KEY;
 export const pushConfigured = !!VAPID && !!supabase;
 const b64 = (s: string) => { const p = '='.repeat((4 - (s.length % 4)) % 4); const raw = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...raw].map((c) => c.charCodeAt(0))); };
 
@@ -110,7 +111,7 @@ export async function enablePush(): Promise<string> {
   if (!pushConfigured) return 'Notifications activées sur cet appareil (quand l’application est ouverte). Les envois serveur nécessitent la configuration VAPID (voir README).';
   let key: Uint8Array;
   try { key = b64(VAPID!); } catch { key = new Uint8Array(); }
-  if (key.length !== 65 || key[0] !== 4) throw new Error(`La clé VITE_VAPID_PUBLIC_KEY mise dans Vercel n'est pas une clé publique VAPID valide (${VAPID!.length} caractères, ${VAPID!.slice(0, 4)}…). Une clé publique fait 87 caractères et commence par « B ».`);
+  if (key.length !== 65 || key[0] !== 4) throw new Error(`Clé de notifications invalide.`);
   const reg = await navigator.serviceWorker.ready;
   const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key as BufferSource }));
   const json = sub.toJSON();

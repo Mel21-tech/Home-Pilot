@@ -2,11 +2,12 @@
  * Notifications push instantanées (message, tâche assignée, nouvel événement).
  * Appelé par l'appli juste après une création : POST { id } avec le jeton de session de l'utilisateur.
  * Le serveur vérifie tout lui-même (auteur, foyer, visibilité, préférences) : le client ne choisit ni le texte ni les destinataires.
- * Variables Vercel : SUPABASE_SERVICE_ROLE_KEY, VITE_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY (VAPID_SUBJECT facultatif).
+ * Variables Vercel : SUPABASE_SERVICE_ROLE_KEY, VAPID_PRIVATE_KEY (clé publique dans src/lib/vapid.ts) (VAPID_SUBJECT facultatif).
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
 import * as webpush from 'web-push';
+import { VAPID_PUBLIC_KEY } from '../src/lib/vapid.js';
 import { DEFAULT_PREFS, channelOf, type NotifCategory, type NotifPrefs } from '../src/lib/notifyCore.js';
 import type { Item } from '../src/lib/model';
 import type { EventData, TaskData } from '../src/lib/types';
@@ -17,7 +18,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST uniquement' });
   const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const pub = process.env.VITE_VAPID_PUBLIC_KEY?.replace(/[\s"'`]/g, ''), priv = process.env.VAPID_PRIVATE_KEY?.replace(/[\s"'`]/g, '');
+  const pub = VAPID_PUBLIC_KEY, priv = process.env.VAPID_PRIVATE_KEY?.replace(/[\s"'`]/g, '');
   if (!url || !service || !pub || !priv) return res.status(503).json({ error: 'Push non configuré' });
 
   const jwt = String(req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');

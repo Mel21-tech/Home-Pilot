@@ -3,6 +3,7 @@ process.env.TZ = 'Europe/Paris';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
 import * as webpush from 'web-push';
+import { VAPID_PUBLIC_KEY } from '../src/lib/vapid.js';
 import { applyPrefs, computeNotifications, DEFAULT_PREFS, type NotifPrefs } from '../src/lib/notifyCore.js';
 import type { Item } from '../src/lib/model';
 import { builtinEntries } from '../src/lib/calendars.js';
@@ -14,7 +15,7 @@ import type { EventData, TaskData } from '../src/lib/types';
  * un récapitulatif de ses notifications par push et/ou e-mail selon ses préférences.
  * Variables serveur nécessaires (jamais préfixées VITE_) :
  *   SUPABASE_SERVICE_ROLE_KEY, CRON_SECRET,
- *   VAPID_PRIVATE_KEY + VITE_VAPID_PUBLIC_KEY (push), RESEND_API_KEY + EMAIL_FROM (e-mail, facultatif)
+ *   VAPID_PRIVATE_KEY (push ; clé publique dans src/lib/vapid.ts), RESEND_API_KEY + EMAIL_FROM (e-mail, facultatif)
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const secret = process.env.CRON_SECRET;
@@ -24,7 +25,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!url || !service) return res.status(503).json({ error: 'SUPABASE_SERVICE_ROLE_KEY manquante' });
   const sb = createClient(url, service, { auth: { persistSession: false } });
 
-  const vapidPub = process.env.VITE_VAPID_PUBLIC_KEY?.replace(/[\s"'`]/g, ''), vapidPriv = process.env.VAPID_PRIVATE_KEY?.replace(/[\s"'`]/g, '');
+  const vapidPub = VAPID_PUBLIC_KEY, vapidPriv = process.env.VAPID_PRIVATE_KEY?.replace(/[\s"'`]/g, '');
   const pushOn = !!(vapidPub && vapidPriv);
   if (pushOn) webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:contact@example.com', vapidPub!, vapidPriv!);
   const resend = process.env.RESEND_API_KEY, from = process.env.EMAIL_FROM || 'Home Pilot <onboarding@resend.dev>';

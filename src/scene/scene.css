@@ -425,3 +425,12 @@
   .hub__today-ico { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 10px; color: #e2c497; background: rgba(226, 196, 151, 0.1); }
   .hub__today button { background: linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025)) !important; border-color: rgba(255, 255, 255, 0.08) !important; }
 }
+/* téléphone (v4) : toute la maison en largeur, sous la barre du haut ; hauteur de la photo ≈ 61vw */
+@media (max-width: 760px) and (max-aspect-ratio: 4/5) {
+  .stage--hub .stage__backdrop { display: block; }
+  .stage--hub .stage__layer { background: transparent; }
+  .stage--hub .stage__tint { background: linear-gradient(180deg, rgba(4, 6, 10, 0.55) 0, rgba(4, 6, 10, 0.15) 64px, rgba(9, 11, 16, 0) 72px, rgba(9, 11, 16, 0) calc(44px + 61vw), rgba(9, 11, 16, 0.9) calc(64px + 61vw), #090b10 calc(76px + 61vw), #090b10 100%); }
+  .stage--hub .pin__label { display: none; }
+  .stage--hub .pin__dot { transform: scale(0.75); }
+  .shell--world .hub .hub__stage { padding-top: calc(76px + 61vw); }
+}

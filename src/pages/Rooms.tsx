@@ -3,12 +3,10 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useKind, useMe, type Item } from '../lib/data';
-import { addDays, fShort, fTime, relDay, sameDay, startOfMonth, startOfWeek, today, WEEKDAYS, ymd, fMonth } from '../lib/dates';
-import { expandEvents, useDeadlines } from '../lib/deadlines';
+import { fShort, relDay, today } from '../lib/dates';
 import { eur } from '../lib/money';
-import type { EventData, ProjectData, TaskArea, TaskData, TransactionData, VehicleData, VehicleEventData } from '../lib/types';
-import { AREAS, GoalsPanel, HabitsPanel, RemindersPanel, TaskModal, TaskRow, toggleTask } from '../modules/shared';
-import { EventModal, DeadlineList } from '../modules/Calendar';
+import type { TaskArea, TaskData, VehicleData, VehicleEventData } from '../lib/types';
+import { AREAS, TaskModal, TaskRow, toggleTask } from '../modules/shared';
 import { VehicleModal } from '../modules/Vehicles';
 import { Tabs } from '../components/ui';
 import { useScene, type ViewId } from '../scene/store';
@@ -18,16 +16,17 @@ import { CAR_BODIES, CAR_COLORS, SCENES, SURFACES, type SurfaceId } from '../sce
 import { roomByRoute } from '../scene/rooms';
 import { useCarLook } from '../world/carLook';
 import type { CarBody } from '../world/Car';
-import { NotesBoard } from '../modules/NotesBoard';
-import { TxModal } from '../modules/Finance';
-import { ProjectModal, projectProgress } from '../modules/Projects';
-import { useData } from '../lib/data';
+import { prefersReducedMotion } from '../lib/prefs';
 
 const AdminPage = lazy(() => import('../modules/Admin'));
 const MessagesPage = lazy(() => import('../modules/Messages'));
 const NotificationsPage = lazy(() => import('../modules/Notifications'));
 const TravelPage = lazy(() => import('../modules/Travel'));
 const ActivitiesPage = lazy(() => import('../modules/Activities'));
+const CalendarPage = lazy(() => import('../modules/Calendar'));
+const PersonalPage = lazy(() => import('../modules/Personal'));
+const FinancePage = lazy(() => import('../modules/Finance'));
+const ProjectsPage = lazy(() => import('../modules/Projects'));
 
 /* =====================================================================
  * Pièces immersives : la caméra entre dans la pièce, puis les widgets
@@ -35,8 +34,16 @@ const ActivitiesPage = lazy(() => import('../modules/Activities'));
  * Sur téléphone, les mêmes widgets s'affichent dans un panneau en verre.
  * ===================================================================== */
 
-/** Lieux affichés en panneau de verre sur la photo (pas de surface dans le décor). */
-const GLASS: ViewId[] = ['hall', 'pool', 'garden'];
+/** Comment on entre dans chaque lieu :
+ *  - full : vue d'ensemble de la pièce, puis l'espace complet arrive en panneau (la pièce reste visible à côté)
+ *  - surfaces : vue d'ensemble, puis zoom sur le décor où sont posés les widgets (cuisine)
+ *  - glass : panneau tout de suite (jardin, qui plaît tel quel)
+ *  - car : garage façon VANTA R */
+type Entry = 'full' | 'surfaces' | 'glass' | 'car';
+const ENTRY: Record<string, Entry> = { kitchen: 'surfaces', garden: 'glass', car: 'car' };
+const entryOf = (v: string): Entry => ENTRY[v] ?? 'full';
+/** Largeur du panneau sur grand écran (la pièce reste visible à gauche). */
+const panelWidth = () => Math.round(Math.min(1080, Math.max(620, innerWidth * 0.6)));
 
 function useCompact() {
   const q = () => innerWidth < 760 || innerWidth / innerHeight < 0.8;
@@ -53,32 +60,63 @@ export default function Room() {
   const here = arrived === meta?.view;
   const compact = useCompact();
   const [sheet, setSheet] = useState(true);
+  const [open, setOpen] = useState(false);
+  const entry = meta ? entryOf(meta.view) : 'full';
+  const reduced = prefersReducedMotion();
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.modal-back') && nav('/'); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [nav]);
+  // Vue d'ensemble de la pièce un court instant, puis le contenu arrive
+  useEffect(() => {
+    setOpen(false);
+    if (!here) return;
+    if (entry === 'glass' || entry === 'car') { setOpen(true); return; }
+    const t = setTimeout(async () => {
+      if (entry === 'surfaces') await stage.room('focus');
+      else stage.room('dock', compact ? 0 : panelWidth() + 24);
+      setOpen(true);
+    }, reduced ? 0 : 1000);
+    return () => clearTimeout(t);
+  }, [here, entry]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!meta) return null;
 
   const content = <RoomContent view={meta.view} compact={compact} />;
-  const glass = GLASS.includes(meta.view);
+  const showFull = entry === 'car' || entry === 'glass';
   return (
-    <div className="room">
+    <div className={`room ${entry === 'full' && open && !compact ? 'room--docked' : ''}`} style={{ ['--free' as string]: `${innerWidth - panelWidth() - 24}px` }}>
       <motion.header className="room__bar" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.3 } }}>
         <button className="btn btn-glass" onClick={() => nav('/')}>← Maison</button>
         <div className="room__title"><span className="eyebrow">{meta.label}</span><strong className="display">{meta.module}</strong></div>
-        {meta.full && <Link className="btn btn-glass" to={meta.full}>{meta.fullLabel} ↗</Link>}
+        {meta.full && (showFull || entry === 'surfaces') && <Link className="btn btn-glass" to={meta.full}>{meta.fullLabel} ↗</Link>}
       </motion.header>
-      {glass ? (
-        <AnimatePresence>
-          {here && <motion.section className={`glass-room glass-room--wide glass-room--${meta.view}`} initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 16 }} transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}>{content}</motion.section>}
-        </AnimatePresence>
-      ) : compact ? (
-        <AnimatePresence>
-          {here && (
-            <motion.section className={`sheet ${sheet ? '' : 'is-min'}`} initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 30, stiffness: 260 }}>
-              <button className="sheet__grip" onClick={() => setSheet((s) => !s)} aria-label={sheet ? 'Réduire' : 'Agrandir'}><span /></button>
-              <div className="sheet__body">{content}</div>
-            </motion.section>
+      <AnimatePresence>
+        {here && !open && entry !== 'car' && (
+          <motion.div className="room__splash" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0, transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] } }} exit={{ opacity: 0, y: -8, transition: { duration: 0.35 } }}>
+            <span className="eyebrow">{meta.module}</span><strong className="display">{meta.label}</strong>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {entry === 'surfaces' && !compact
+        ? createPortal(<div className={`surfaces ${here && open ? 'is-on' : ''}`}>{here && open && content}</div>, document.getElementById('surface-root') ?? document.body)
+        : entry === 'car' && !compact
+          ? createPortal(<div className={`surfaces ${here ? 'is-on' : ''}`}>{here && content}</div>, document.getElementById('surface-root') ?? document.body)
+          : compact && entry !== 'glass' ? (
+            <AnimatePresence>
+              {here && open && (
+                <motion.section className={`sheet ${entry === 'full' ? 'sheet--full' : ''} ${sheet ? '' : 'is-min'}`} initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 32, stiffness: 240 }}>
+                  <button className="sheet__grip" onClick={() => setSheet((x) => !x)} aria-label={sheet ? 'Réduire' : 'Agrandir'}><span /></button>
+                  <div className="sheet__body">{content}</div>
+                </motion.section>
+              )}
+            </AnimatePresence>
+          ) : (
+            <AnimatePresence>
+              {here && open && (
+                <motion.section className={`glass-room glass-room--${meta.view} ${entry === 'full' ? 'glass-room--full' : 'glass-room--wide'}`} style={entry === 'full' && !compact ? { width: panelWidth() } : undefined}
+                  initial={{ opacity: 0, x: compact ? 0 : 60, y: compact ? 40 : 0 }} animate={{ opacity: 1, x: 0, y: 0 }} exit={{ opacity: 0, x: compact ? 0 : 30 }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}>
+                  {content}
+                </motion.section>
+              )}
+            </AnimatePresence>
           )}
-        </AnimatePresence>
-      ) : createPortal(<div className={`surfaces ${here ? 'is-on' : ''}`}>{here && content}</div>, document.getElementById('surface-root') ?? document.body)}
     </div>
   );
 }
@@ -97,32 +135,18 @@ function Surface({ id, compact, className = '', children, delay = 0 }: { id: Sur
 
 function RoomContent({ view, compact }: { view: ViewId; compact: boolean }) {
   switch (view) {
-    case 'office': return <Office compact={compact} />;
     case 'kitchen': return <Kitchen compact={compact} />;
-    case 'living': return <LivingRoom compact={compact} />;
-    case 'bedroom': return <Bedroom compact={compact} />;
     case 'car': return <CarPanel compact={compact} />;
-    case 'library': return <Library compact={compact} />;
-    case 'shed': return <Shed compact={compact} />;
-    case 'hall': return <Hall />;
-    case 'pool': return <Glass><TravelPage /></Glass>;
     case 'garden': return <Garden />;
+    case 'hall': return <Hall />;
+    case 'office': return <Glass><AdminPage /></Glass>;
+    case 'living': return <Glass><CalendarPage /></Glass>;
+    case 'bedroom': return <Glass><PersonalPage /></Glass>;
+    case 'library': return <Glass><FinancePage /></Glass>;
+    case 'shed': return <Glass><ProjectsPage /></Glass>;
+    case 'pool': return <Glass><TravelPage /></Glass>;
     default: return null;
   }
-}
-
-/* ------------------------------ BUREAU ------------------------------ */
-function Office({ compact }: { compact: boolean }) {
-  const [now, setNow] = useState(new Date());
-  useEffect(() => { const i = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(i); }, []);
-  return (
-    <Surface id="monitor" compact={compact} className="os">
-      <div className="os__bar"><span className="os__dots"><i /><i /><i /></span><span>Home Pilot · Bureau</span><span>{fTime(now)}</span></div>
-      <div className="os__screen scroll-y">
-        <Suspense fallback={<p className="muted" style={{ padding: 24 }}>Ouverture…</p>}><AdminPage /></Suspense>
-      </div>
-    </Surface>
-  );
 }
 
 /* ------------------------------ CUISINE ----------------------------- */
@@ -165,81 +189,8 @@ function Kitchen({ compact }: { compact: boolean }) {
   );
 }
 
-/* ------------------------------- SALON ------------------------------ */
-function LivingRoom({ compact }: { compact: boolean }) {
-  const events = useKind<EventData>('event');
-  const deadlines = useDeadlines(45);
-  const [cursor, setCursor] = useState(() => startOfMonth(new Date()));
-  const [modal, setModal] = useState<{ item?: Item<EventData>; date?: Date } | null>(null);
-  const start = startOfWeek(cursor);
-  const occs = useMemo(() => expandEvents(events, start, addDays(start, 42)), [events, start.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
-  const s0 = new Date(); s0.setHours(0, 0, 0, 0);
-  const upcoming = useMemo(() => expandEvents(events, s0, addDays(s0, 60)).filter((o) => o.end > new Date()).slice(0, 8), [events]); // eslint-disable-line react-hooks/exhaustive-deps
-  const days = Array.from({ length: 42 }, (_, i) => addDays(start, i));
-  const info = deadlines.filter((d) => d.source !== 'Tâche').slice(0, 5);
-  return (
-    <>
-      <Surface id="living" compact={compact} className="tv">
-        <div className="tv__grid">
-          <div className="tv__cal">
-            <div className="tv__head">
-              <button onClick={() => setCursor((c) => new Date(c.getFullYear(), c.getMonth() - 1, 1))} aria-label="Mois précédent">‹</button>
-              <strong className="display">{fMonth(cursor)}</strong>
-              <button onClick={() => setCursor((c) => new Date(c.getFullYear(), c.getMonth() + 1, 1))} aria-label="Mois suivant">›</button>
-            </div>
-            <div className="mini">
-              {WEEKDAYS.map((w) => <span key={w} className="mini__dow">{w[0]}</span>)}
-              {days.map((d) => {
-                const n = occs.filter((o) => sameDay(o.start, d)).length;
-                return <button key={ymd(d)} className={`mini__d ${d.getMonth() !== cursor.getMonth() ? 'is-out' : ''} ${sameDay(d, new Date()) ? 'is-today' : ''}`} onClick={() => setModal({ date: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 19) })}>{d.getDate()}{n > 0 && <i>{Array.from({ length: Math.min(n, 3) }, (_, k) => <em key={k} />)}</i>}</button>;
-              })}
-            </div>
-          </div>
-          <div className="tv__side scroll-y">
-            <div className="tv__row"><h4 className="eyebrow">À venir</h4><button className="btn btn-sm btn-gold" onClick={() => setModal({})}>＋ Événement</button></div>
-            <div className="list">{upcoming.map((o) => (
-              <div key={o.item.id + o.start.getTime()} className="li" onClick={() => setModal({ item: o.item })} style={{ cursor: 'pointer' }}>
-                <span className="ev-dot" style={{ background: o.item.data.color ?? 'var(--gold)' }} />
-                <div className="li__main"><strong>{o.item.data.title}</strong><small>{sameDay(o.start, new Date()) ? 'Aujourd’hui' : fShort(o.start)}{o.item.data.all_day ? '' : ' · ' + fTime(o.start)}{o.item.data.location ? ' · ' + o.item.data.location : ''}</small></div>
-              </div>
-            ))}</div>
-            {!upcoming.length && <p className="muted">Rien de prévu : profitez-en.</p>}
-            {info.length > 0 && <><h4 className="eyebrow" style={{ marginTop: 14 }}>Infos du foyer</h4><DeadlineList list={info} /></>}
-          </div>
-        </div>
-      </Surface>
-      {modal && <EventModal item={modal.item} date={modal.date} onClose={() => setModal(null)} />}
-    </>
-  );
-}
-
-/* ------------------------------ CHAMBRE ----------------------------- */
-function Bedroom({ compact }: { compact: boolean }) {
-  const me = useMe();
-  const [tab, setTab] = useState<'notes' | 'tasks' | 'rem' | 'goals' | 'habits'>('notes');
-  const mine = useKind<TaskData>('task').filter((t) => !t.data.done && t.data.assignee === me.id).sort((a, b) => ((a.data.due ?? '9') < (b.data.due ?? '9') ? -1 : 1));
-  const [open, setOpen] = useState<Item<TaskData> | null>(null);
-  return (
-    <>
-      <Surface id="bed" compact={compact} className="headboard">
-        <div className="headboard__top"><span className="eyebrow">Bonsoir {me.name}</span>
-          <Tabs value={tab} onChange={setTab} tabs={[{ id: 'notes', label: 'Notes' }, { id: 'tasks', label: 'Mes tâches', count: mine.length }, { id: 'rem', label: 'Rappels' }, { id: 'goals', label: 'Objectifs' }, { id: 'habits', label: 'Habitudes' }]} />
-        </div>
-        <div className={`headboard__body ${tab === 'notes' ? 'headboard__body--notes' : 'scroll-y'}`}>
-          {tab === 'notes' && <NotesBoard />}
-          {tab === 'tasks' && (mine.length ? <div className="list">{mine.map((t) => <TaskRow key={t.id} t={t} onOpen={() => setOpen(t)} />)}</div> : <p className="muted">Aucune tâche ne vous est attribuée.</p>)}
-          {tab === 'rem' && <RemindersPanel scope="personal" title="Rappels personnels" />}
-          {tab === 'goals' && <GoalsPanel scope="personal" title="Mes objectifs" />}
-          {tab === 'habits' && <HabitsPanel scope="personal" title="Mes habitudes" />}
-        </div>
-      </Surface>
-      {open && <TaskModal item={open} defaultArea="autre" onClose={() => setOpen(null)} />}
-    </>
-  );
-}
-
 /* ------------------------------ VOITURE ----------------------------- */
-const STEPS: { id: CarShot; label: string }[] = [{ id: 'profil', label: 'Profil' }, { id: 'entretien', label: 'Entretien' }, { id: 'face', label: 'Face avant' }, { id: 'style', label: 'Style' }];
+const STEPS: { id: CarShot; label: string }[] = [{ id: 'profil', label: 'Profil' }, { id: 'entretien', label: 'Entretien' }, { id: 'style', label: 'Style' }];
 function CarPanel({ compact }: { compact: boolean }) {
   const { vehicle, vehicles, select, look, save } = useCarLook();
   const shot = useScene((s) => s.carShot);
@@ -260,9 +211,13 @@ function CarPanel({ compact }: { compact: boolean }) {
     <>
       <div className={`garage ${compact ? 'garage--flat' : ''}`}>
         <div className="garage__id">
-          {vehicles.length > 1
-            ? <select className="garage__sel" value={vehicle?.id} onChange={(e) => select(e.target.value)}>{vehicles.map((v) => <option key={v.id} value={v.id}>{v.data.name}</option>)}</select>
-            : <h2 className="garage__name">{d?.name ?? 'Ma voiture'}</h2>}
+          <h2 className="garage__name">{d?.name ?? 'Ma voiture'}</h2>
+          {vehicles.length > 0 && (
+            <div className="garage__cars" role="tablist" aria-label="Voitures du foyer">
+              {vehicles.map((v) => <button key={v.id} role="tab" aria-selected={v.id === vehicle?.id} className={v.id === vehicle?.id ? 'is-on' : ''} onClick={() => select(v.id)}>{v.data.name}</button>)}
+              <button className="garage__add" onClick={() => setModal('new')}>＋ {vehicles.length === 1 ? '2e voiture' : 'Voiture'}</button>
+            </div>
+          )}
           <p className="garage__sub">{d ? [d.brand, d.model, d.year, d.plate].filter(Boolean).join(' · ') || 'Fiche à compléter' : 'Aucun véhicule enregistré'}{d?.mileage ? ` · ${d.mileage.toLocaleString('fr-FR')} km` : ''}</p>
         </div>
         <AnimatePresence mode="wait">
@@ -272,7 +227,7 @@ function CarPanel({ compact }: { compact: boolean }) {
                 <div className="carstyle__bodies">{CAR_BODIES.map((b) => <button key={b.id} className={look.body === b.id ? 'is-on' : ''} onClick={() => save({ body: b.id as CarBody })}>{b.label}</button>)}</div>
                 <span className="vcard__k">Teinte · {CAR_COLORS.find((c) => c.id === look.color)?.label ?? 'Noir mat'}</span>
                 <div className="carstyle__colors">{CAR_COLORS.map((c) => <button key={c.id} className={look.color === c.id ? 'is-on' : ''} style={{ background: c.hex }} onClick={() => save({ color: c.id })} aria-label={c.label} title={c.label} />)}</div>
-                <small>Enregistré pour tout le foyer : c’est la voiture garée devant la maison.</small>
+                <small>{vehicle ? `Enregistré pour « ${vehicle.data.name} » : c’est elle qui est garée devant la maison.` : 'Enregistré pour le foyer : c’est la voiture garée devant la maison.'}</small>
               </div>
             </>) : !vehicle ? (
               <div className="vcard vcard--wide"><span className="vcard__k">Garage</span><p>Ajoutez votre voiture pour suivre l’entretien, le contrôle technique, l’assurance et les dépenses.</p><button className="btn btn-gold" onClick={() => setModal('new')}>＋ Ajouter un véhicule</button></div>
@@ -280,14 +235,12 @@ function CarPanel({ compact }: { compact: boolean }) {
               <div className="vcard"><span className="vcard__k">Dépensé en {year}</span><strong>{eur(spent, false)}</strong><small>{evs.length} intervention{evs.length > 1 ? 's' : ''} au carnet</small></div>
               <div className="vcard"><span className="vcard__k">Kilométrage</span><strong>{d?.mileage ? d.mileage.toLocaleString('fr-FR') : '—'}</strong><small>km</small></div>
               <div className="vcard"><span className="vcard__k">Énergie</span><strong>{d?.energy || '—'}</strong><small>{d?.insurer ? `Assuré chez ${d.insurer}` : 'Assureur non renseigné'}</small></div>
-            </>) : shot === 'entretien' ? (<>
+            </>) : (<>
               {due('Contrôle technique', d?.ct_due)}{due('Révision', d?.service_due)}{due('Assurance', d?.insurance_due)}
               <div className="vcard vcard--wide"><span className="vcard__k">Dernières interventions</span>
                 {last.length ? last.map((e) => <div key={e.id} className="vrow"><span>{e.data.type}{e.data.garage ? ` · ${e.data.garage}` : ''}</span><span>{relDay(e.data.date)}</span>{e.data.cost != null && <b>{eur(e.data.cost)}</b>}</div>) : <p>Le carnet est vide.</p>}
+                <div className="garage__actions"><button className="btn btn-gold" onClick={() => setModal(vehicle)}>Ouvrir le carnet</button></div>
               </div>
-            </>) : (<>
-              <div className="vcard vcard--wide"><span className="vcard__k">Carnet d’entretien</span><p>Interventions, réparations, contrôle technique, assurance, documents et historique.</p>
-                <div className="garage__actions"><button className="btn btn-gold" onClick={() => setModal(vehicle)}>Ouvrir le carnet</button><button className="btn" onClick={() => setModal('new')}>＋ Véhicule</button></div></div>
             </>)}
           </motion.div>
         </AnimatePresence>
@@ -297,91 +250,6 @@ function CarPanel({ compact }: { compact: boolean }) {
         </nav>
       </div>
       {modal && <VehicleModal item={modal === 'new' ? undefined : modal} onClose={() => setModal(null)} />}
-    </>
-  );
-}
-
-/* --------------------------- BIBLIOTHÈQUE --------------------------- */
-function Library({ compact }: { compact: boolean }) {
-  const tx = useKind<TransactionData>('transaction');
-  const [modal, setModal] = useState<Item<TransactionData> | 'new' | null>(null);
-  const month = today().slice(0, 7);
-  const cur = tx.filter((t) => t.data.date.startsWith(month));
-  const out = cur.filter((t) => t.data.type === 'expense').reduce((a, t) => a + t.data.amount, 0);
-  const inc = cur.filter((t) => t.data.type === 'income').reduce((a, t) => a + t.data.amount, 0);
-  const cats = Object.entries(cur.filter((t) => t.data.type === 'expense').reduce<Record<string, number>>((m, t) => { m[t.data.category] = (m[t.data.category] ?? 0) + t.data.amount; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const last = [...tx].sort((a, b) => (a.data.date < b.data.date ? 1 : -1)).slice(0, 7);
-  return (
-    <>
-      <Surface id="shelf" compact={compact} className="shelf">
-        <div className="sgrid">
-          <div>
-            <div className="shead"><h4>{fMonth(new Date())}</h4><button className="btn btn-sm btn-gold" onClick={() => setModal('new')}>＋ Dépense</button></div>
-            <div className="kpis">
-              <div className="kpi"><span>Dépenses</span><strong className="neg">{eur(out, false)}</strong></div>
-              <div className="kpi"><span>Revenus</span><strong className="pos">{eur(inc, false)}</strong></div>
-              <div className="kpi"><span>Solde</span><strong className={inc - out < 0 ? 'neg' : 'pos'}>{eur(inc - out, false)}</strong></div>
-            </div>
-            <div className="shead"><h4>Par catégorie</h4></div>
-            {cats.length ? cats.map(([c, v]) => <div key={c} className="sbar"><span>{c}</span><i><em style={{ width: `${(v / cats[0][1]) * 100}%` }} /></i><b>{eur(v, false)}</b></div>) : <p className="muted">Aucune dépense ce mois-ci.</p>}
-          </div>
-          <div>
-            <div className="shead"><h4>Derniers mouvements</h4><Link className="btn btn-sm" to="/finances">Budgets, épargne ↗</Link></div>
-            <div className="list scroll-y" style={{ flex: 1 }}>{last.map((t) => (
-              <div key={t.id} className="li" onClick={() => setModal(t)} style={{ cursor: 'pointer' }}>
-                <div className="li__main"><strong>{t.data.description || t.data.category}</strong><small>{t.data.category} · {relDay(t.data.date)}</small></div>
-                <span className="amount" style={{ color: t.data.type === 'income' ? '#9fd8b0' : undefined }}>{t.data.type === 'income' ? '+' : ''}{eur(t.data.amount)}</span>
-              </div>
-            ))}</div>
-            {!last.length && <p className="muted">Les dépenses et revenus du foyer apparaîtront ici.</p>}
-          </div>
-        </div>
-      </Surface>
-      {modal && <TxModal item={modal === 'new' ? undefined : modal} preset={{ type: 'expense' }} onClose={() => setModal(null)} />}
-    </>
-  );
-}
-
-/* ------------------------------ CABANE ------------------------------ */
-const PRIO: Record<string, number> = { haute: 0, moyenne: 1, basse: 2 };
-function Shed({ compact }: { compact: boolean }) {
-  const projects = useKind<ProjectData>('project');
-  const members = useData((s) => s.members);
-  const [modal, setModal] = useState<Item<ProjectData> | 'new' | null>(null);
-  const [all, setAll] = useState(false);
-  const list = projects.filter((p) => all || p.data.status !== 'terminé')
-    .sort((a, b) => (PRIO[a.data.priority ?? 'basse'] - PRIO[b.data.priority ?? 'basse']) || ((a.data.due ?? '9') < (b.data.due ?? '9') ? -1 : 1));
-  return (
-    <>
-      <Surface id="board" compact={compact} className="sboard">
-        <div className="shead" style={{ marginBottom: 12 }}>
-          <h4>Projets à long terme · {projects.filter((p) => p.data.status !== 'terminé').length} en cours</h4>
-          <div className="inline" style={{ gap: 6 }}>
-            <button className="btn btn-sm" onClick={() => setAll((v) => !v)}>{all ? 'En cours' : 'Tous'}</button>
-            <button className="btn btn-sm btn-gold" onClick={() => setModal('new')}>＋ Projet</button>
-          </div>
-        </div>
-        <div className="scroll-y" style={{ flex: 1, display: 'grid', gridTemplateColumns: compact ? '1fr' : '1fr 1fr', gap: 10, alignContent: 'start' }}>
-          {list.map((p) => {
-            const pr = projectProgress(p.data);
-            const next = p.data.steps.find((x) => !x.done);
-            const owner = members.find((m) => m.id === p.data.owner)?.name;
-            const late = p.data.due && p.data.due < today() && pr < 1;
-            return (
-              <button key={p.id} className="pcard" onClick={() => setModal(p)}>
-                <strong>{p.data.name}</strong>
-                {p.data.priority ? <span className={`prio prio--${p.data.priority}`}>{p.data.priority}</span> : <span />}
-                <small>{[p.data.status, owner, p.data.due ? (late ? `en retard (${relDay(p.data.due)})` : relDay(p.data.due)) : null].filter(Boolean).join(' · ')}</small>
-                <small>{Math.round(pr * 100)} %</small>
-                <span className="pbar"><em style={{ width: `${pr * 100}%` }} /></span>
-                <small style={{ gridColumn: '1 / -1' }}>{next ? `Prochaine étape : ${next.label}` : p.data.steps.length ? 'Toutes les étapes sont faites' : 'Aucune étape définie'}{p.data.budget ? ` · budget ${eur(p.data.budget, false)}` : ''}</small>
-              </button>
-            );
-          })}
-          {!list.length && <p className="muted">Déménagement, travaux, achat… créez un projet pour suivre ses étapes, son budget et sa progression.</p>}
-        </div>
-      </Surface>
-      {modal && <ProjectModal item={modal === 'new' ? undefined : modal} onClose={() => setModal(null)} />}
     </>
   );
 }

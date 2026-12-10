@@ -476,3 +476,10 @@ html.lite .card, html.lite .sheet, html.lite .glass-room, html.lite .topbar, htm
   .docs-toolbar { flex-wrap: wrap; }
   .docs-toolbar > .input { flex: 1 1 100%; }
 }
+
+/* messagerie dans le hall : hauteur fixe pour que la conversation défile à l'intérieur */
+.glass-room__body--fill .chat { height: 100%; }
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .sheet .glass-room__body--fill .chat, .glass-room .glass-room__body--fill .chat { flex: none; height: calc(70dvh - 96px); min-height: 300px; }
+  .sheet .glass-room__body--fill { overflow: hidden; }
+}

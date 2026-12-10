@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { db, files, useData, useKind, useMe, useMembers, type FileRef, type Item } from '../lib/data';
 import { channelOf } from '../lib/notifyCore';
@@ -42,11 +42,39 @@ export default function MessagesPage() {
     if (lastAt && lastAt > (state.lastSeen[conv.id] ?? '')) patch((s) => ({ lastSeen: { ...s.lastSeen, [conv.id]: new Date().toISOString() } }));
   }, [conv.id, lastAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ouvre la conversation sur les derniers messages, et y reste quand un nouveau arrive
+  const msgsRef = useRef<HTMLDivElement>(null);
+  const lastId = thread.at(-1)?.id;
+  useEffect(() => {
+    const el = msgsRef.current; if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    const t = setTimeout(() => { el.scrollTop = el.scrollHeight; }, 350); // après le chargement des photos
+    return () => clearTimeout(t);
+  }, [conv.id, lastId, params.get('c')]);
+
+  // la conversation tient pile dans l'écran (zone d'écriture toujours visible, au-dessus de la barre du bas)
+  const chatRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = chatRef.current; if (!el) return;
+    const fit = () => {
+      const r = el.getBoundingClientRect();
+      const tab = document.querySelector('.tabbar');
+      const tabTop = tab && getComputedStyle(tab).display !== 'none' ? tab.getBoundingClientRect().top - 10 : innerHeight - 16;
+      const box = el.closest('.glass-room, .sheet');
+      const boxBottom = box ? box.getBoundingClientRect().bottom - 14 : innerHeight;
+      el.style.height = `${Math.max(320, Math.min(tabTop, boxBottom, innerHeight - 16) - r.top)}px`;
+    };
+    fit();
+    const t = [setTimeout(fit, 400), setTimeout(fit, 1200)];
+    addEventListener('resize', fit);
+    return () => { t.forEach(clearTimeout); removeEventListener('resize', fit); };
+  }, [params.get('c')]);
+
   const muted = state.muted.includes(conv.id);
   return (
-    <div className="mod">
+    <div className={`mod ${params.get('c') ? 'mod--thread' : ''}`}>
       <ModHeader eyebrow="Hall" title="Messages" lead="Conversation du foyer, échanges privés et discussions liées aux événements." />
-      <div className={`chat card ${params.get('c') ? 'is-thread' : ''}`}>
+      <div ref={chatRef} className={`chat card ${params.get('c') ? 'is-thread' : ''}`}>
         <aside className="chat__list">
           {convs.map((c) => {
             const n = unread(c);
@@ -66,7 +94,7 @@ export default function MessagesPage() {
             <div className="li__main"><strong>{conv.title}</strong><small>{conv.private ? 'Visible uniquement par vous deux' : conv.sub}</small></div>
             <button className="btn btn-sm" onClick={() => patch((s) => ({ muted: muted ? s.muted.filter((x) => x !== conv.id) : [...s.muted, conv.id] }))}>{muted ? '🔕 Muet' : '🔔 Notifications'}</button>
           </header>
-          <div className="chat__msgs scroll-y">
+          <div className="chat__msgs scroll-y" ref={msgsRef}>
             {thread.map((m, i) => <Bubble key={m.id} m={m} prev={thread[i - 1]} />)}
             {!thread.length && <Empty title="Aucun message" text="Écrivez le premier message de cette conversation." />}
           </div>

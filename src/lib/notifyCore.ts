@@ -33,6 +33,10 @@ export interface NotifPrefs {
   frequency: 'instant' | 'daily' | 'weekly';
   hour: number;           // heure d'envoi des récapitulatifs
   channels: { inapp: boolean; push: boolean; email: boolean };
+  /** brief du matin (météo, rendez-vous, tâches, échéances) — activé par défaut */
+  brief?: boolean;
+  /** ville pour la météo du brief */
+  city?: string;
 }
 export const DEFAULT_PREFS: NotifPrefs = {
   enabled: true,
@@ -84,7 +88,7 @@ export function computeNotifications(all: Item[], uid: string, now = new Date(),
   for (const r of of<RecurringData>('recurring')) {
     if (!r.data.active || r.data.kind === 'revenu') continue;
     const d = daysBetween(now, parse(r.data.next));
-    if (d <= 3) push({ key: `rec:${r.id}:${r.data.next}`, category: 'finances', title: `${r.data.label} — ${euro(r.data.amount)}`, body: `Échéance ${rel(d)} (${fmtDay(r.data.next)})`, route: '/finances', priority: d < 0 ? 'high' : 'normal', at: iso(parse(r.data.next)), actionable: true });
+    if (d <= (r.data.kind === 'abonnement' ? 7 : 3)) push({ key: `rec:${r.id}:${r.data.next}`, category: 'finances', title: `${r.data.label} — ${euro(r.data.amount)}`, body: `Échéance ${rel(d)} (${fmtDay(r.data.next)})`, route: '/finances', priority: d < 0 ? 'high' : 'normal', at: iso(parse(r.data.next)), actionable: true });
   }
   // --- Finances : budgets
   const month = today.slice(0, 7);
@@ -137,6 +141,21 @@ export function computeNotifications(all: Item[], uid: string, now = new Date(),
       const d = daysBetween(now, parse(date));
       if (d <= 30) push({ key: `veh:${v.id}:${label}:${date}`, category: 'maison', title: `${label} — ${v.data.name}`, body: `Échéance ${rel(d)}`, route: '/espace/vehicules', priority: d < 7 ? 'high' : 'normal', at: iso(parse(date)), actionable: true });
     }
+  }
+  // --- Nous deux : dates à ne pas oublier (anniversaires, rencontre…)
+  for (const c of of<{ title: string; date: string; remind?: number }>('couple_date')) {
+    if (!c.data.date) continue;
+    const o = parse(c.data.date);
+    let n = new Date(now.getFullYear(), o.getMonth(), o.getDate());
+    if (daysBetween(now, n) < 0) n = new Date(now.getFullYear() + 1, o.getMonth(), o.getDate());
+    const d = daysBetween(now, n);
+    if (d <= (c.data.remind ?? 7)) push({ key: `cdate:${c.id}:${n.getFullYear()}`, category: 'calendrier', title: d === 0 ? `C’est aujourd’hui : ${c.data.title} 🎉` : `${c.data.title} ${rel(d)}`, body: fmtDay(ymd(n)), route: '/espace/nous-deux', priority: d <= 1 ? 'high' : 'normal', at: iso(n), actionable: false });
+  }
+  // --- Garanties qui se terminent
+  for (const w of of<{ name: string; until?: string }>('warranty')) {
+    if (!w.data.until) continue;
+    const d = daysBetween(now, parse(w.data.until));
+    if (d >= 0 && d <= 30) push({ key: `war:${w.id}:${w.data.until}`, category: 'maison', title: `Garantie « ${w.data.name} » : fin ${rel(d)}`, body: 'Un souci avec l’appareil ? C’est le moment de le faire réparer gratuitement.', route: '/espace/administration', priority: d < 7 ? 'high' : 'normal', at: iso(parse(w.data.until)), actionable: true });
   }
   for (const s of of<StockData>('stock')) {
     if (s.data.min != null && s.data.qty <= s.data.min) push({ key: `stock:${s.id}:${s.data.qty}`, category: 'maison', title: `Stock bas : ${s.data.name}`, body: `Il en reste ${s.data.qty}${s.data.unit ? ' ' + s.data.unit : ''}`, route: '/espace/cuisine', priority: 'normal', at: iso(now), actionable: false });

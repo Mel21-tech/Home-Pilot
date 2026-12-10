@@ -26,6 +26,15 @@ export function useDeadlines(horizonDays = 60): Deadline[] {
         case 'document': { const x = d as unknown as DocumentData; if (x.expires) push(it, x.expires, x.title, 'Expiration', '/espace/administration'); break; }
         case 'procedure': { const x = d as unknown as ProcedureData; if (x.status !== 'terminée') push(it, x.due, x.title, 'Démarche', '/espace/administration'); break; }
         case 'goal': { const g = d as unknown as GoalData; push(it, g.deadline, g.title, 'Objectif', '/espace/personnel'); break; }
+        case 'couple_date': {
+          const c = d as { title?: string; date?: string };
+          if (!c.date) break;
+          const o = parse(c.date); let n = new Date(now.getFullYear(), o.getMonth(), o.getDate());
+          if (daysBetween(now, n) < 0) n = new Date(now.getFullYear() + 1, o.getMonth(), o.getDate());
+          push(it, `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`, c.title ?? 'Date', 'Nos dates', '/espace/nous-deux');
+          break;
+        }
+        case 'warranty': { const w = d as { name?: string; until?: string }; if (w.until && daysBetween(now, parse(w.until)) >= 0) push(it, w.until, `Fin de garantie — ${w.name}`, 'Garantie', '/espace/administration'); break; }
         case 'vehicle': {
           const v = d as unknown as VehicleData;
           push(it, v.ct_due, `Contrôle technique — ${v.name}`, 'Véhicule', '/espace/vehicules');

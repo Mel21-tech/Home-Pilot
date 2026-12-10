@@ -61,6 +61,8 @@ function Prefs() {
         <label className="switch"><input type="checkbox" checked={p.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> Recevoir des notifications</label>
         <F label="Catégories"><div className="inline">{CATEGORIES.map((c) => <label key={c.id} className="switch" style={{ minWidth: 140 }}><input type="checkbox" checked={p.categories[c.id]} onChange={(e) => set({ categories: { ...p.categories, [c.id]: e.target.checked } })} /> {c.label}</label>)}</div></F>
         <F label="Fréquence"><div className="seg">{([['instant', 'Au fil de l’eau'], ['daily', 'Récap quotidien'], ['weekly', 'Récap hebdo']] as const).map(([v, l]) => <button key={v} className={p.frequency === v ? 'is-on' : ''} onClick={() => set({ frequency: v })}>{l}</button>)}</div></F>
+        <label className="switch"><input type="checkbox" checked={p.brief ?? true} onChange={(e) => set({ brief: e.target.checked })} /> Brief du matin : météo, rendez-vous, tâches et échéances du jour</label>
+        <F label="Ville pour la météo" hint="Ex. : Lyon, Sain-Bel…"><input className="input" defaultValue={p.city ?? ''} placeholder="Ta ville" onBlur={(e) => e.target.value.trim() !== (p.city ?? '') && set({ city: e.target.value.trim() || undefined })} /></F>
         <F label="Moment des récapitulatifs" hint="Utilisé par l’envoi serveur (voir README : cron horaire pour un horaire précis)."><select className="input" value={p.hour} onChange={(e) => set({ hour: +e.target.value })}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{h} h</option>)}</select></F>
       </section>
       <section className="card panel" style={{ display: 'grid', gap: 16 }}>

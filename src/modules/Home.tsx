@@ -1,3 +1,5 @@
+import { MealPlanner } from './Meals';
+import { guessRayon } from '../lib/rayons';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { db, useKind, useMe, useMembers, type Item } from '../lib/data';
@@ -101,18 +103,18 @@ function CommonActivities() {
 const RAYONS = ['Fruits & légumes', 'Frais', 'Boucherie', 'Épicerie', 'Boissons', 'Surgelés', 'Hygiène', 'Entretien', 'Autre'];
 
 export function KitchenPage() {
-  const [tab, setTab] = useState<'list' | 'stock' | 'tasks'>('list');
+  const [tab, setTab] = useState<'list' | 'meals' | 'stock' | 'tasks'>('list');
   const shop = useKind<ShoppingData>('shopping');
   const stock = useKind<StockData>('stock');
   const low = stock.filter((s) => s.data.min != null && s.data.qty <= (s.data.min ?? 0));
   return (
     <div className="mod">
-      <ModHeader eyebrow="Cuisine" title="Organisation domestique" lead="Courses partagées en temps réel, stocks et tâches de cuisine." />
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'list', label: 'Liste de courses', count: shop.filter((s) => !s.data.checked).length }, { id: 'stock', label: 'Stocks', count: low.length }, { id: 'tasks', label: 'Tâches cuisine' }]} />
+      <ModHeader eyebrow="Cuisine" title="Organisation domestique" lead="Courses partagées en temps réel, repas de la semaine, stocks et tâches de cuisine." />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'list', label: 'Liste de courses', count: shop.filter((s) => !s.data.checked).length }, { id: 'meals', label: 'Repas de la semaine' }, { id: 'stock', label: 'Stocks', count: low.length }, { id: 'tasks', label: 'Tâches cuisine' }]} />
       {tab === 'list' && <Shopping items={shop} />}
+      {tab === 'meals' && <MealPlanner />}
       {tab === 'stock' && <Stock items={stock} shop={shop} />}
       {tab === 'tasks' && <TaskBoard areas={['cuisine', 'courses']} defaultArea="cuisine" title="Tâches de cuisine" />}
-      <p className="muted" style={{ marginTop: 18, fontSize: '0.8rem' }}>Repas et menus : prévus en V2, comme demandé.</p>
     </div>
   );
 }
@@ -122,7 +124,7 @@ function Shopping({ items }: { items: Item<ShoppingData>[] }) {
   const [name, setName] = useState('');
   const [qty, setQty] = useState('');
   const [rayon, setRayon] = useState('Autre');
-  const add = () => { if (!name.trim()) return; run(db.create<ShoppingData>('shopping', { name: name.trim(), qty, rayon, by: me.id })); setName(''); setQty(''); };
+  const add = () => { if (!name.trim()) return; run(db.create<ShoppingData>('shopping', { name: name.trim(), qty, rayon: rayon === 'Autre' ? guessRayon(name) : rayon, by: me.id })); setName(''); setQty(''); };
   const groups = RAYONS.map((r) => ({ r, list: items.filter((i) => (i.data.rayon ?? 'Autre') === r && !i.data.checked) })).filter((g) => g.list.length);
   const checked = items.filter((i) => i.data.checked);
   return (

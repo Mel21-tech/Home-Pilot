@@ -1,3 +1,4 @@
+import { Warranties } from './Warranties';
 import { useMemo, useState } from 'react';
 import { db, useKind, useMembers, memberName, type Item, type FileRef } from '../lib/data';
 import { addMonths, fDate, relDay, today, ymd } from '../lib/dates';
@@ -25,16 +26,17 @@ export const guessCategory = (s: string) => RULES.find(([r]) => r.test(s))?.[1] 
 const cleanTitle = (name: string) => name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 export default function AdminPage() {
-  const [tab, setTab] = useState<'docs' | 'deadlines' | 'procedures'>('docs');
+  const [tab, setTab] = useState<'docs' | 'deadlines' | 'procedures' | 'warranty'>('docs');
   const deadlines = useDeadlines(120);
   const procedures = useKind<ProcedureData>('procedure');
   return (
     <div className="mod">
       <ModHeader eyebrow="Bureau" title="Administration & documents" lead="Contrats, assurances, factures et démarches, classés et datés." />
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'docs', label: 'Bibliothèque' }, { id: 'deadlines', label: 'Échéances', count: deadlines.filter((d) => d.days <= 30).length }, { id: 'procedures', label: 'Démarches', count: procedures.filter((p) => p.data.status !== 'terminée').length }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'docs', label: 'Bibliothèque' }, { id: 'deadlines', label: 'Échéances', count: deadlines.filter((d) => d.days <= 30).length }, { id: 'procedures', label: 'Démarches', count: procedures.filter((p) => p.data.status !== 'terminée').length }, { id: 'warranty', label: 'Garanties' }]} />
       {tab === 'docs' && <Library />}
       {tab === 'deadlines' && <section className="card panel">{deadlines.length ? <DeadlineList list={deadlines} /> : <Empty title="Aucune échéance dans les 4 prochains mois" text="Les dates d’expiration des documents, factures récurrentes, contrôles techniques et démarches apparaissent ici." />}</section>}
       {tab === 'procedures' && <Procedures list={procedures} />}
+      {tab === 'warranty' && <Warranties />}
     </div>
   );
 }

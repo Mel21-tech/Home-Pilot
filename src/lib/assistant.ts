@@ -1,3 +1,4 @@
+import { guessRayon } from './rayons';
 import { create } from 'zustand';
 import { db, useData, type Item, type Member } from './data';
 import { supabase } from './supabase';
@@ -47,6 +48,9 @@ export function buildContext() {
     projets: of<ProjectData>(items, 'project').map((p) => ({ nom: p.data.name, statut: p.data.status, progression: Math.round(projectProgressOf(p.data) * 100) + ' %', prochaine_etape: p.data.steps.find((s) => !s.done)?.label, echeance: p.data.due })),
     objectifs: of<GoalData>(items, 'goal').map((g) => ({ titre: g.data.title, echeance: g.data.deadline, derniere_maj: g.updated_at.slice(0, 10) })),
     documents_qui_expirent: items.filter((i) => i.kind === 'document' && (i.data as { expires?: string }).expires && (i.data as { expires: string }).expires <= ymd(addDays(now, 90))).map((d) => ({ titre: (d.data as { title: string }).title, expire: (d.data as { expires: string }).expires })),
+    nos_dates: items.filter((i) => i.kind === 'couple_date').map((d) => ({ titre: (d.data as { title: string }).title, date: (d.data as { date: string }).date })),
+    idees_de_sorties: items.filter((i) => i.kind === 'outing' && !(i.data as { done?: boolean }).done).slice(0, 30).map((o) => ({ titre: (o.data as { title: string }).title, type: (o.data as { kind: string }).kind })),
+    repas_prevus: items.filter((i) => i.kind === 'meal' && (i.data as { date: string }).date >= today()).slice(0, 14).map((m) => ({ date: (m.data as { date: string }).date, moment: (m.data as { slot: string }).slot, plat: (m.data as { title: string }).title })),
     automatisations: of<AutomationData>(items, 'automation').map((a) => AUTOMATION_LABEL[a.data.type]),
   };
 }
@@ -87,6 +91,11 @@ export function describe(a: Action): string {
     case 'add_expense': return `Dépense de ${Number(i.amount).toFixed(2).replace('.', ',')} € — ${i.category}${i.description ? ' (' + i.description + ')' : ''}`;
     case 'add_shopping': return `Ajouter aux courses : ${(i.items as string[]).join(', ')}`;
     case 'add_trip_idea': return `Ajouter « ${i.destination} » aux idées de voyage`;
+    case 'add_outing': return `Ajouter l’idée de sortie « ${i.title} »`;
+    case 'add_wish': return `Ajouter « ${i.title} » à tes envies`;
+    case 'add_couple_date': return `Retenir « ${i.title} » (${fmt(String(i.date))}) chaque année`;
+    case 'plan_meal': return `Prévoir « ${i.title} » le ${fmt(String(i.date))} (${i.slot})${(i.ingredients as string[] | undefined)?.length ? ` — ${(i.ingredients as string[]).length} ingrédients` : ''}`;
+    case 'add_warranty': return `Enregistrer l’achat « ${i.name} »${i.until ? ' (garantie jusqu’au ' + fmt(String(i.until)) + ')' : ''}`;
     case 'create_automation': return `Activer l’automatisation : ${AUTOMATION_LABEL[i.type as AutomationType] ?? i.type}`;
     default: return a.tool;
   }
@@ -121,7 +130,12 @@ export async function execute(a: Action) {
       const participants = scope === 'common' ? members.map((m) => m.id) : [me.id];
       return db.create<TransactionData>('transaction', { type: 'expense', amount: Number(i.amount), category: String(i.category), date: (i.date as string) ?? today(), description: i.description as string | undefined, payer: memberId(members, i.payer) ?? me.id, scope, participants, split: scope === 'common' && participants.length > 1 ? { mode: 'equal', shares: {} } : undefined, reimburse: !!i.reimburse }, { visibility: scope === 'personal' ? 'private' : 'household' });
     }
-    case 'add_shopping': for (const n of (i.items as string[]) ?? []) await db.create<ShoppingData>('shopping', { name: n, rayon: 'Autre', by: me.id }); return;
+    case 'add_shopping': for (const n of (i.items as string[]) ?? []) await db.create<ShoppingData>('shopping', { name: n, rayon: guessRayon(n), by: me.id }); return;
+    case 'add_outing': return db.create('outing', { title: String(i.title), kind: (i.kind as string) ?? 'sortie', place: i.place as string | undefined });
+    case 'add_wish': return db.create('wish', { title: String(i.title), for: me.id, price: i.price as number | undefined, link: i.link as string | undefined });
+    case 'add_couple_date': return db.create('couple_date', { title: String(i.title), date: String(i.date), type: (i.type as string) ?? 'autre', remind: 7 });
+    case 'plan_meal': return db.create('meal', { date: String(i.date), slot: i.slot === 'midi' ? 'midi' : 'soir', title: String(i.title), ingredients: (i.ingredients as string[] | undefined) ?? [] });
+    case 'add_warranty': return db.create('warranty', { name: String(i.name), store: i.store as string | undefined, bought: (i.bought as string) ?? today(), until: i.until as string | undefined, price: i.price as number | undefined, files: [] });
     case 'add_trip_idea': return db.create<TripData>('trip', { destination: String(i.destination), status: 'idée', budget: i.budget as number | undefined, photos: [], places: [], packing: [], info: { notes: i.notes as string | undefined } });
     case 'create_automation': return db.create<AutomationData>('automation', { type: i.type as AutomationType, enabled: true, params: { days: i.days as number, title: i.title as string, freq: i.freq as 'weekly', weekday: i.weekday as number, amount: i.amount as number } });
     default: throw new Error('Action inconnue');

@@ -7,12 +7,14 @@ import type { AvailabilityData, CommentData, EventData, TaskData } from '../lib/
 import { AvatarStack, confirmDialog, DeleteButton, Empty, F, FileButton, HistoryList, MemberPicker, ModHeader, Modal, run, Tabs, Thumb } from '../components/ui';
 import { Avatar } from '../components/Avatar';
 import { eur } from '../lib/money';
+import { isExt, useExternalEvents, type ExtItem } from '../lib/extcal';
+import { CalendarsPanel } from './Calendars';
 
 const COLORS = ['#e2c497', '#8fb8ff', '#c9a0dc', '#8fc9a7', '#e8a07a', '#f08fa8', '#9fd8d8'];
 const CATS = ['Personnel', 'Couple', 'Travail', 'Famille', 'Santé', 'Sortie', 'Sport', 'Administratif', 'Voyage', 'Autre'];
 const REMINDERS: [number, string][] = [[0, 'À l’heure'], [15, '15 min avant'], [60, '1 h avant'], [1440, '1 jour avant'], [10080, '1 semaine avant']];
 const EMOJIS = ['👍', '❤️', '🎉', '😂', '🙏'];
-type View = 'month' | 'week' | 'agenda' | 'avail';
+type View = 'month' | 'week' | 'agenda' | 'avail' | 'cals';
 
 export default function CalendarPage() {
   const events = useKind<EventData>('event');
@@ -27,16 +29,21 @@ export default function CalendarPage() {
     if (view === 'agenda') { const s = new Date(); s.setHours(0, 0, 0, 0); return [s, addDays(s, 60)] as const; }
     const s = startOfWeek(startOfMonth(cursor)); return [s, addDays(s, 42)] as const;
   }, [view, cursor]);
-  const occs = useMemo(() => expandEvents(events, range[0], range[1]), [events, range]);
-  const conflicts = useMemo(() => conflictsOf(occs), [occs]);
+  const own = useMemo(() => expandEvents(events, range[0], range[1]), [events, range]);
+  const conflicts = useMemo(() => conflictsOf(own), [own]);
+  // calendriers supplémentaires (fériés, heure, dates à retenir, abonnements .ics) en lecture seule
+  const ext = useExternalEvents(range[0], range[1]);
+  const occs = useMemo(() => [...own, ...ext.map((i) => ({ item: i, start: parse(i.data.start), end: parse(i.data.end) }))].sort((a, b) => a.start.getTime() - b.start.getTime()), [own, ext]);
+  const [extOpen, setExtOpen] = useState<ExtItem | null>(null);
+  const open = (i: Item<EventData>) => (isExt(i) ? setExtOpen(i) : setEdit({ item: i }));
   const move = (n: number) => setCursor((c) => (view === 'week' ? addDays(c, 7 * n) : addMonths(c, n)));
 
   return (
     <div className="mod">
       <ModHeader eyebrow="Entrée" title="Calendrier" lead="Vos rendez-vous, ceux du foyer, et tout ce qui arrive."
         actions={<button className="btn btn-gold" onClick={() => setEdit({ date: new Date() })}>＋ Événement</button>} />
-      <Tabs value={view} onChange={setView} tabs={[{ id: 'month', label: 'Mois' }, { id: 'week', label: 'Semaine' }, { id: 'agenda', label: 'Agenda' }, { id: 'avail', label: 'Disponibilités' }]} />
-      {conflicts.size > 0 && view !== 'avail' && <div className="warn-box" style={{ marginBottom: 14 }}>⚠ {conflicts.size / 2 >= 1 ? Math.ceil(conflicts.size / 2) : 1} conflit(s) d’agenda sur cette période : les événements concernés sont entourés en rouge.</div>}
+      <Tabs value={view} onChange={setView} tabs={[{ id: 'month', label: 'Mois' }, { id: 'week', label: 'Semaine' }, { id: 'agenda', label: 'Agenda' }, { id: 'avail', label: 'Disponibilités' }, { id: 'cals', label: 'Calendriers' }]} />
+      {conflicts.size > 0 && view !== 'avail' && view !== 'cals' && <div className="warn-box" style={{ marginBottom: 14 }}>⚠ {conflicts.size / 2 >= 1 ? Math.ceil(conflicts.size / 2) : 1} conflit(s) d’agenda sur cette période : les événements concernés sont entourés en rouge.</div>}
 
       {(view === 'month' || view === 'week') && (
         <div className="cal-bar">
@@ -44,11 +51,11 @@ export default function CalendarPage() {
           <h2 className="display">{view === 'week' ? `Semaine du ${fShort(range[0])}` : fMonth(cursor)}</h2>
         </div>
       )}
-      {view === 'month' && <MonthView start={range[0]} cursor={cursor} occs={occs} conflicts={conflicts} onDay={(d) => setEdit({ date: d })} onOpen={(i) => setEdit({ item: i })} />}
-      {view === 'week' && <WeekView start={range[0]} occs={occs} conflicts={conflicts} onSlot={(d) => setEdit({ date: d })} onOpen={(i) => setEdit({ item: i })} />}
+      {view === 'month' && <MonthView start={range[0]} cursor={cursor} occs={occs} conflicts={conflicts} onDay={(d) => setEdit({ date: d })} onOpen={open} />}
+      {view === 'week' && <WeekView start={range[0]} occs={occs} conflicts={conflicts} onSlot={(d) => setEdit({ date: d })} onOpen={open} />}
       {view === 'agenda' && (
         <div className="grid-2" style={{ alignItems: 'start' }}>
-          <Agenda occs={occs} conflicts={conflicts} onOpen={(i) => setEdit({ item: i })} />
+          <Agenda occs={occs} conflicts={conflicts} onOpen={open} />
           <section className="card panel">
             <h3 className="eyebrow">Prochaines échéances</h3>
             {deadlines.length ? <DeadlineList list={deadlines.slice(0, 12)} /> : <Empty title="Rien à l’horizon" text="Les échéances des tâches, factures, documents et véhicules apparaîtront ici." />}
@@ -56,6 +63,16 @@ export default function CalendarPage() {
         </div>
       )}
       {view === 'avail' && <Availability events={events} avail={avail} onCreate={(d) => setEdit({ date: d })} />}
+      {view === 'cals' && <CalendarsPanel />}
+      {extOpen && (
+        <Modal open onClose={() => setExtOpen(null)} title={extOpen.data.title} footer={<button className="btn" onClick={() => setExtOpen(null)}>Fermer</button>}>
+          <p className="muted" style={{ margin: 0 }}><span className="swatch" style={{ background: extOpen.ext.color, display: 'inline-block', marginRight: 8 }} />{extOpen.ext.source} · lecture seule</p>
+          <p style={{ margin: '12px 0 0' }}><strong>{fDay(parse(extOpen.data.start))}</strong>{!extOpen.data.all_day && ` · ${fTime(parse(extOpen.data.start))} – ${fTime(parse(extOpen.data.end))}`}</p>
+          {extOpen.data.location && <p className="muted">📍 {extOpen.data.location}</p>}
+          {extOpen.ext.description && <p style={{ whiteSpace: 'pre-wrap' }}>{extOpen.ext.description}</p>}
+          {extOpen.ext.url && /^https?:/.test(extOpen.ext.url) && <a className="btn btn-sm" href={extOpen.ext.url} target="_blank" rel="noreferrer noopener">Ouvrir le lien ↗</a>}
+        </Modal>
+      )}
       {edit && <EventModal item={edit.item} date={edit.date} onClose={() => setEdit(null)} />}
     </div>
   );
@@ -82,11 +99,12 @@ function MonthView({ start, cursor, occs, conflicts, onDay, onOpen }: { start: D
       {WEEKDAYS.map((w) => <div key={w} className="month__dow">{w}</div>)}
       {days.map((d) => {
         const list = occs.filter((o) => sameDay(o.start, d) || (o.item.data.all_day && o.start <= d && o.end > d));
+        const holiday = list.some((o) => o.item.data.category === 'Jours fériés' && o.item.id.startsWith('x:'));
         return (
-          <div key={ymd(d)} className={`month__day ${d.getMonth() !== cursor.getMonth() ? 'is-out' : ''} ${sameDay(d, new Date()) ? 'is-today' : ''}`} onClick={() => onDay(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9))}>
+          <div key={ymd(d)} className={`month__day ${d.getMonth() !== cursor.getMonth() ? 'is-out' : ''} ${sameDay(d, new Date()) ? 'is-today' : ''} ${holiday ? 'is-holiday' : ''}`} onClick={() => onDay(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9))}>
             <span className="month__num">{d.getDate()}</span>
             {list.slice(0, 3).map((o) => (
-              <div key={occKey(o)} className="ev-pill" style={{ ['--c' as string]: o.item.data.color, outline: conflicts.has(occKey(o)) ? '1px solid var(--danger)' : undefined }} onClick={(e) => { e.stopPropagation(); onOpen(o.item); }}>
+              <div key={occKey(o)} className={`ev-pill ${o.item.id.startsWith('x:') ? 'ev-pill--ext' : ''}`} style={{ ['--c' as string]: o.item.data.color, outline: conflicts.has(occKey(o)) ? '1px solid var(--danger)' : undefined }} onClick={(e) => { e.stopPropagation(); onOpen(o.item); }}>
                 {!o.item.data.all_day && fTime(o.start) + ' '}{o.item.data.title}
               </div>
             ))}
@@ -117,7 +135,7 @@ function WeekView({ start, occs, conflicts, onSlot, onOpen }: { start: Date; occ
               const top = Math.max(0, (o.start.getHours() + o.start.getMinutes() / 60 - H0) * PX);
               const h = Math.max(22, ((o.end.getTime() - o.start.getTime()) / 3600000) * PX);
               return (
-                <div key={occKey(o)} className={`week__ev ${conflicts.has(occKey(o)) ? 'is-conflict' : ''}`} style={{ top, height: h, ['--c' as string]: o.item.data.color ?? '#e2c497' }} onClick={(e) => { e.stopPropagation(); onOpen(o.item); }}>
+                <div key={occKey(o)} className={`week__ev ${conflicts.has(occKey(o)) ? 'is-conflict' : ''} ${o.item.id.startsWith('x:') ? 'week__ev--ext' : ''}`} style={{ top, height: h, ['--c' as string]: o.item.data.color ?? '#e2c497' }} onClick={(e) => { e.stopPropagation(); onOpen(o.item); }}>
                   <strong>{o.item.data.title}</strong><br />{fTime(o.start)}
                 </div>
               );

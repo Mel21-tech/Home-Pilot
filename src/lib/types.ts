@@ -20,6 +20,8 @@ export interface TaskData {
   title: string; notes?: string; area: TaskArea; assignee?: string | null;
   due?: string; priority?: 'basse' | 'normale' | 'haute'; recurrence?: Recurrence;
   done?: boolean; log?: { by: string; at: string }[]; cost?: number;
+  /** tâche récurrente : passe automatiquement à l'autre membre à chaque fois */
+  rotate?: boolean;
 }
 export interface ReminderData { title: string; at: string; for: string[]; done?: boolean; context?: string }
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { db, useKind, useMe, useMembers, memberName, type Item } from '../lib/data';
+import { db, useData, useKind, useMe, useMembers, memberName, type Item } from '../lib/data';
 import { addDays, fDate, FREQ_LABEL, nextDate, parse, relDay, startOfWeek, today, ymd, type Freq } from '../lib/dates';
 import type { GoalData, HabitData, ReminderData, TaskArea, TaskData } from '../lib/types';
 import { Checklist, DeleteButton, Empty, F, HistoryList, MemberPicker, Modal, Progress, run, Tabs, toast, num } from '../components/ui';
@@ -13,8 +13,13 @@ export async function toggleTask(t: Item<TaskData>, me: string) {
   const rec = t.data.recurrence;
   if (!t.data.done && rec && rec.freq !== 'none') {
     const next = ymd(nextDate(parse(t.data.due ?? today()), rec));
-    await run(db.update<TaskData>(t.id, { log, due: next }));
-    toast(`Fait ! Prochaine fois : ${fDate(next)}`);
+    // chacun son tour : la prochaine fois, c'est l'autre membre (dans l'ordre du foyer)
+    const members = useData.getState().members;
+    let assignee = t.data.assignee;
+    if (t.data.rotate && members.length > 1) { const i = members.findIndex((m) => m.id === (t.data.assignee ?? me)); assignee = members[(i + 1) % members.length].id; }
+    await run(db.update<TaskData>(t.id, { log, due: next, assignee }));
+    const who = t.data.rotate && assignee ? members.find((m) => m.id === assignee)?.name : null;
+    toast(`Fait ! Prochaine fois : ${fDate(next)}${who ? ` — au tour de ${who}` : ''}`);
   } else await run(db.update<TaskData>(t.id, { done: !t.data.done, log: t.data.done ? t.data.log : log }));
 }
 
@@ -79,6 +84,7 @@ export function TaskModal({ item, defaultArea, areas = AREAS, onClose }: { item?
         <F label="Attribuée à"><select className="input" value={d.assignee ?? ''} onChange={(e) => set({ assignee: e.target.value || null })}><option value="">Personne en particulier</option>{members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></F>
         <F label="Date limite"><input className="input" type="date" value={d.due ?? ''} onChange={(e) => set({ due: e.target.value || undefined })} /></F>
         <F label="Récurrence"><select className="input" value={d.recurrence?.freq ?? 'none'} onChange={(e) => set({ recurrence: { freq: e.target.value as Freq, interval: d.recurrence?.interval ?? 1 } })}>{Object.entries(FREQ_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></F>
+        {d.recurrence?.freq !== 'none' && <F label="Chacun son tour"><label className="inline" style={{ gap: 8, cursor: 'pointer' }}><input type="checkbox" className="cal-check" checked={!!d.rotate} onChange={(e) => set({ rotate: e.target.checked })} /><span className="muted">Alterner automatiquement entre vous</span></label></F>}
         {d.recurrence?.freq !== 'none' && <F label="Tous les…"><input className="input" type="number" min={1} value={d.recurrence?.interval ?? 1} onChange={(e) => set({ recurrence: { ...d.recurrence!, interval: Math.max(1, +e.target.value) } })} /></F>}
         {(d.area === 'réparation' || d.area === 'entretien') && <F label="Coût estimé (€)"><input className="input" inputMode="decimal" value={d.cost ?? ''} onChange={(e) => set({ cost: num(e.target.value) || undefined })} /></F>}
         <F label="Notes" full><textarea className="input" value={d.notes ?? ''} onChange={(e) => set({ notes: e.target.value })} /></F>

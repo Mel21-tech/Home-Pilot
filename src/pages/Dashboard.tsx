@@ -41,6 +41,15 @@ export default function Dashboard() {
             </motion.nav>
           )}
         </AnimatePresence>
+        {inHub && (
+          <motion.div className="hub__today" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.45 } }}>
+            {([['living', '📅', 'Prochain rendez-vous'], ['kitchen', '✅', 'Tâches'], ['hall', '💬', 'Messages'], ['car', '🚗', 'Voiture']] as const).map(([v, icon, label]) => (
+              <button key={v} onClick={() => openRoom(v)}>
+                <span>{icon}</span><div><small>{label}</small><strong>{info[v]?.text}</strong></div>{info[v]?.alert ? <b className="dock__alert">{info[v]!.alert}</b> : null}
+              </button>
+            ))}
+          </motion.div>
+        )}
         {inHub && <div className="hub__scroll" aria-hidden>Tableau de bord ↓</div>}
       </section>
       <section className="hub__board"><WidgetBoard /></section>

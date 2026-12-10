@@ -277,7 +277,10 @@ const FREQ: Record<RecurringData['frequency'], string> = { weekly: 'Hebdomadaire
 function Recurring({ rec }: { rec: Item<RecurringData>[] }) {
   const members = useMembers();
   const [open, setOpen] = useState<Item<RecurringData> | 'new' | null>(null);
-  const monthly = rec.filter((r) => r.data.active && r.data.kind !== 'revenu').reduce((s, r) => s + r.data.amount * ({ weekly: 52 / 12, monthly: 1, quarterly: 1 / 3, yearly: 1 / 12 })[r.data.frequency], 0);
+  const perMonth = (r: Item<RecurringData>) => r.data.amount * ({ weekly: 52 / 12, monthly: 1, quarterly: 1 / 3, yearly: 1 / 12 })[r.data.frequency];
+  const monthly = rec.filter((r) => r.data.active && r.data.kind !== 'revenu').reduce((s, r) => s + perMonth(r), 0);
+  const subs = rec.filter((r) => r.data.active && r.data.kind === 'abonnement');
+  const subsMonthly = subs.reduce((s, r) => s + perMonth(r), 0);
   const pay = async (r: Item<RecurringData>) => {
     if (!(await confirmDialog({ title: `Enregistrer « ${r.data.label} » ?`, message: `${r.data.kind === 'revenu' ? 'Un revenu' : 'Une dépense'} de ${eur(r.data.amount)} sera ajouté(e) à la date du ${fDate(r.data.next)}, et la prochaine échéance sera décalée.`, confirm: 'Enregistrer' }))) return;
     const shared = r.data.scope === 'common' && r.data.participants.length > 1;
@@ -290,6 +293,7 @@ function Recurring({ rec }: { rec: Item<RecurringData>[] }) {
   return (
     <section className="card panel">
       <div className="panel__head"><h3 className="eyebrow">Loyers, factures, abonnements — {eur(monthly)} / mois</h3><button className="btn btn-sm btn-gold" onClick={() => setOpen('new')}>＋ Récurrent</button></div>
+      {subs.length > 0 && <div className="subs-sum"><span>📺 {subs.length} abonnement{subs.length > 1 ? 's' : ''}</span><strong>{eur(subsMonthly)} / mois</strong><span className="muted">soit {eur(subsMonthly * 12)} par an · alerte 7 jours avant chaque renouvellement</span></div>}
       <div className="list">{[...rec].sort((a, b) => (a.data.next < b.data.next ? -1 : 1)).map((r) => (
         <div key={r.id} className="li" style={{ opacity: r.data.active ? 1 : 0.5 }}>
           <div className="li__main" onClick={() => setOpen(r)}><strong>{r.data.label}</strong><small>{r.data.kind} · {FREQ[r.data.frequency].toLowerCase()} · {memberName(members, r.data.payer)} · prochaine : {fDate(r.data.next)}</small></div>

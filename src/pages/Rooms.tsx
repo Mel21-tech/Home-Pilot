@@ -27,6 +27,7 @@ const CalendarPage = lazy(() => import('../modules/Calendar'));
 const PersonalPage = lazy(() => import('../modules/Personal'));
 const FinancePage = lazy(() => import('../modules/Finance'));
 const ProjectsPage = lazy(() => import('../modules/Projects'));
+const CouplePage = lazy(() => import('../modules/Couple'));
 
 /* =====================================================================
  * Pièces immersives : la caméra entre dans la pièce, puis les widgets
@@ -140,7 +141,7 @@ function RoomContent({ view, compact }: { view: ViewId; compact: boolean }) {
     case 'garden': return <Garden />;
     case 'hall': return <Hall />;
     case 'office': return <Glass><AdminPage /></Glass>;
-    case 'living': return <Glass><CalendarPage /></Glass>;
+    case 'living': return <Living />;
     case 'bedroom': return <Glass><PersonalPage /></Glass>;
     case 'library': return <Glass><FinancePage /></Glass>;
     case 'shed': return <Glass><ProjectsPage /></Glass>;
@@ -275,6 +276,17 @@ function Garden() {
         <Link className="btn btn-sm btn-gold" to="/piece/cabane">Entrer dans la cabane à projets →</Link>
       </div>
       <Glass><ActivitiesPage /></Glass>
+    </>
+  );
+}
+
+/** Salon : le calendrier commun et l'espace « Nous deux ». */
+function Living() {
+  const [tab, setTab] = useState<'cal' | 'us'>('cal');
+  return (
+    <>
+      <div className="glass-room__tabs"><Tabs value={tab} onChange={setTab} tabs={[{ id: 'cal', label: 'Calendrier' }, { id: 'us', label: 'Nous deux' }]} /></div>
+      <Glass>{tab === 'cal' ? <CalendarPage /> : <CouplePage />}</Glass>
     </>
   );
 }

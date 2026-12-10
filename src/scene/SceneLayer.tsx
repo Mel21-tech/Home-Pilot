@@ -95,14 +95,13 @@ function Pins({ show }: { show: boolean }) {
         const x = info[h.id] ?? { text: r.module };
         return (
           <div key={h.id} ref={stage.pin(h.id)} className={`pin ${hover === h.id ? 'is-hover' : ''} ${h.at[0] > 0.78 ? 'pin--left' : ''}`} style={{ ['--i' as string]: i }}>
-            <button className="pin__btn" onClick={() => openRoom(h.id)} onMouseEnter={() => setHover(h.id)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(h.id)} onBlur={() => setHover(null)}
+            <button className="pin__btn" onClick={() => openRoom(h.id)} onPointerEnter={() => setHover(h.id)} onPointerLeave={() => setHover((v) => (v === h.id ? null : v))} onFocus={() => setHover(h.id)} onBlur={() => setHover(null)}
               aria-label={`${r.label} — ${x.text}${x.alert ? ` (${x.alert})` : ''}`}>
               <span className={`pin__dot ${x.alert ? 'has-alert' : ''}`}>{x.alert ? <b>{x.alert}</b> : null}</span>
-              <span className="pin__card">
-                <span className="pin__name">{r.label}</span>
-                <span className="pin__info">{x.text}</span>
-              </span>
+              <span className="pin__label">{r.label}</span>
             </button>
+            {/* info au survol : bulle au-dessus du point, ne bloque jamais un clic */}
+            <span className="pin__tip" aria-hidden>{x.text}</span>
           </div>
         );
       })}

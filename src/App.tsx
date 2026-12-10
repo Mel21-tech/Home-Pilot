@@ -20,6 +20,7 @@ const Activities = lazy(() => import('./modules/Activities'));
 const Travel = lazy(() => import('./modules/Travel'));
 const Projects = lazy(() => import('./modules/Projects'));
 const Personal = lazy(() => import('./modules/Personal'));
+const Couple = lazy(() => import('./modules/Couple'));
 const Messages = lazy(() => import('./modules/Messages'));
 const Notifications = lazy(() => import('./modules/Notifications'));
 const Room = lazy(() => import('./pages/Rooms'));
@@ -29,7 +30,7 @@ const Kitchen = lazy(() => import('./modules/Home').then((m) => ({ default: m.Ki
 /** Espace de la maison → module. */
 const SPACES: Record<string, ReactNode> = {
   calendrier: <Calendar />, quotidien: <Living />, cuisine: <Kitchen />, administration: <Admin />,
-  vehicules: <Vehicles />, activites: <Activities />, vacances: <Travel />, personnel: <Personal />,
+  vehicules: <Vehicles />, activites: <Activities />, vacances: <Travel />, personnel: <Personal />, 'nous-deux': <Couple />,
 };
 function Space() { const { slug = '' } = useParams(); return <>{SPACES[slug] ?? <Missing />}</>; }
 

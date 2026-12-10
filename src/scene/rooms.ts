@@ -6,7 +6,7 @@ export interface RoomDef { view: Exclude<ViewId, 'hub' | 'panel'>; route: string
 
 export const ROOMS: RoomDef[] = [
   { view: 'hall', route: '/piece/hall', label: 'Hall', module: 'Messages & notifications', full: '/messages', fullLabel: 'Messagerie' },
-  { view: 'living', route: '/piece/salon', label: 'Salon', module: 'Calendrier commun', full: '/espace/calendrier', fullLabel: 'Calendrier complet' },
+  { view: 'living', route: '/piece/salon', label: 'Salon', module: 'Calendrier & nous deux', full: '/espace/calendrier', fullLabel: 'Calendrier complet' },
   { view: 'kitchen', route: '/piece/cuisine', label: 'Cuisine', module: 'Tâches ménagères', full: '/espace/quotidien', fullLabel: 'Toutes les tâches' },
   { view: 'office', route: '/piece/bureau', label: 'Bureau', module: 'Administration', full: '/espace/administration', fullLabel: 'Module complet' },
   { view: 'library', route: '/piece/bibliotheque', label: 'Bibliothèque', module: 'Finances', full: '/finances', fullLabel: 'Finances complètes' },
@@ -24,7 +24,7 @@ export function panelSceneFor(path: string): SceneId {
   const m: [RegExp, SceneId][] = [
     [/^\/finances/, 'library'], [/^\/projets/, 'shed'], [/^\/(messages|notifications)/, 'hall'],
     [/^\/espace\/vacances/, 'pool'], [/^\/espace\/activites/, 'garden'], [/^\/espace\/vehicules/, 'studio'],
-    [/^\/espace\/administration/, 'office'], [/^\/espace\/calendrier/, 'living'], [/^\/espace\/(quotidien|cuisine)/, 'kitchen'],
+    [/^\/espace\/administration/, 'office'], [/^\/espace\/(calendrier|nous-deux)/, 'living'], [/^\/espace\/(quotidien|cuisine)/, 'kitchen'],
     [/^\/espace\/personnel/, 'bedroom'],
   ];
   return m.find(([r]) => r.test(path))?.[1] ?? 'global';

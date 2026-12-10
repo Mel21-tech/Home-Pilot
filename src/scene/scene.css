@@ -385,3 +385,43 @@
   .sheet.sheet--full { height: 70dvh; max-height: 70dvh; }
 }
 @media (max-width: 760px), (max-aspect-ratio: 4/5) { .sheet .glass-room__body .mod, .sheet .mod { padding-top: 4px; } .sheet .mod-head { margin: 0; } .sheet .mod-head__row { gap: 0; } }
+
+/* =====================================================================
+ * Accueil téléphone (v3) : la maison en grand en haut, tout le reste
+ * en dessous (bonjour, aujourd'hui, les lieux en tuiles)
+ * ===================================================================== */
+.hub__rooms { display: none; }
+@media (max-width: 760px) and (max-aspect-ratio: 4/5) {
+  .stage--hub .stage__backdrop { display: none; }
+  .stage--hub .stage__layer { background: #090b10; }
+  .stage--hub .stage__plate { border-radius: 0; box-shadow: none; }
+  .stage--hub .stage__tint { background: linear-gradient(180deg, rgba(4, 6, 10, 0.55) 0, rgba(4, 6, 10, 0) 13%, rgba(9, 11, 16, 0) 36%, rgba(9, 11, 16, 0.85) 49%, #090b10 54%, #090b10 100%); }
+  .stage--hub .pin__label { display: inline-block; padding: 3px 7px; font-size: 0.52rem; letter-spacing: 0.12em; }
+  .stage--hub .pin__dot { transform: scale(0.8); }
+
+  .shell--world .hub .hub__stage { height: auto; min-height: 100dvh; padding: calc(50dvh - 64px) 16px calc(104px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; }
+  .shell--world .hub .hub__intro { order: 1; margin: 0; }
+  .shell--world .hub .hub__intro .eyebrow { color: rgba(255, 255, 255, 0.75); }
+  .shell--world .hub .hub__intro h1 { font-size: 2.1rem; margin: 2px 0 0; text-shadow: 0 2px 24px rgba(0, 0, 0, 0.5); }
+  .shell--world .hub .hub__intro p { display: none; }
+  .shell--world .hub .dock { display: none !important; }
+  .hub__today { order: 2; position: static !important; display: flex !important; flex-direction: row !important; gap: 8px !important; overflow-x: auto; margin: 0 -16px; padding: 2px 16px; scrollbar-width: none; scroll-snap-type: x mandatory; }
+  .hub__today::-webkit-scrollbar { display: none; }
+  .hub__today button { flex: 0 0 74%; scroll-snap-align: start; display: flex !important; }
+  .hub__today button:nth-child(4) { display: flex !important; }
+  .hub__rooms { order: 3; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; pointer-events: auto; }
+  .hub__rooms button { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 14px 14px 13px; border-radius: 18px; text-align: left; color: #f4ede2; cursor: pointer;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025)); border: 1px solid rgba(255, 255, 255, 0.08); transition: transform 0.2s var(--ease), border-color 0.2s; }
+  .hub__rooms button:active { transform: scale(0.97); border-color: rgba(226, 196, 151, 0.4); }
+  .hub__rooms-ico { position: relative; display: grid; place-items: center; width: 38px; height: 38px; margin-bottom: 8px; border-radius: 12px; color: #e2c497; background: rgba(226, 196, 151, 0.1); }
+  .hub__rooms-ico .dock__alert { position: absolute; top: -6px; right: -8px; margin: 0; }
+  .hub__rooms strong { font-size: 0.98rem; font-weight: 600; }
+  .hub__rooms small { max-width: 100%; font-size: 0.74rem; color: rgba(244, 237, 226, 0.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .shell--world .hub .hub__scroll { display: none; }
+  .shell--world .hub .hub__board { padding-top: 8px; background: #090b10; }
+}
+@media (max-width: 760px) and (max-aspect-ratio: 4/5) {
+  .hub__today { scroll-padding-left: 16px; }
+  .hub__today-ico { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 10px; color: #e2c497; background: rgba(226, 196, 151, 0.1); }
+  .hub__today button { background: linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025)) !important; border-color: rgba(255, 255, 255, 0.08) !important; }
+}

@@ -4,6 +4,7 @@ import { WidgetBoard } from '../components/Widgets';
 import { useScene } from '../scene/store';
 import { openRoom, usePinInfo } from '../scene/SceneLayer';
 import { ROOMS } from '../scene/rooms';
+import { RoomIcon } from './RoomIcons';
 
 /* La vue globale : la maison entière, fixe (jour ou nuit selon l'heure),
  * avec ses points d'accès ; le tableau de bord personnalisable en dessous. */
@@ -43,12 +44,27 @@ export default function Dashboard() {
         </AnimatePresence>
         {inHub && (
           <motion.div className="hub__today" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.45 } }}>
-            {([['living', '📅', 'Prochain rendez-vous'], ['kitchen', '✅', 'Tâches'], ['hall', '💬', 'Messages'], ['car', '🚗', 'Voiture']] as const).map(([v, icon, label]) => (
+            {([['living', 'Prochain rendez-vous'], ['kitchen', 'Tâches'], ['hall', 'Messages'], ['car', 'Voiture']] as const).map(([v, label]) => (
               <button key={v} onClick={() => openRoom(v)}>
-                <span>{icon}</span><div><small>{label}</small><strong>{info[v]?.text}</strong></div>{info[v]?.alert ? <b className="dock__alert">{info[v]!.alert}</b> : null}
+                <span className="hub__today-ico"><RoomIcon id={v} size={18} /></span><div><small>{label}</small><strong>{info[v]?.text}</strong></div>{info[v]?.alert ? <b className="dock__alert">{info[v]!.alert}</b> : null}
               </button>
             ))}
           </motion.div>
+        )}
+        {inHub && (
+          // téléphone : les lieux en tuiles sous la maison
+          <motion.nav className="hub__rooms" aria-label="Lieux de la maison" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.3, duration: 0.6 } }}>
+            {ROOMS.map((r, i) => {
+              const x = info[r.view];
+              return (
+                <motion.button key={r.view} onClick={() => openRoom(r.view)} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.35 + i * 0.04 } }}>
+                  <span className="hub__rooms-ico"><RoomIcon id={r.view} />{x?.alert ? <b className="dock__alert">{x.alert}</b> : null}</span>
+                  <strong>{r.label}</strong>
+                  <small>{x?.text ?? r.module}</small>
+                </motion.button>
+              );
+            })}
+          </motion.nav>
         )}
         {inHub && <div className="hub__scroll" aria-hidden>Tableau de bord ↓</div>}
       </section>

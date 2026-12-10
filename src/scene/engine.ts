@@ -49,7 +49,7 @@ function base(aspect: number) {
   return { vw, vh, W, H: W / aspect };
 }
 /** Ancre verticale : sur téléphone, en pièce, le sujet monte au-dessus du panneau du bas. */
-const anchorY = () => { const v = useScene.getState().view; if (compact && v === 'hub') return 0.37; if (compact && roomMode === 'dock' && v !== 'car') return 0.155; return compact && v === 'car' ? 0.3 : compact && roomMode === 'focus' && SURFACE_VIEWS.includes(v) ? 0.3 : 0.5; };
+const anchorY = () => { const v = useScene.getState().view; if (compact && v === 'hub') return 0.27; if (compact && roomMode === 'dock' && v !== 'car') return 0.155; return compact && v === 'car' ? 0.3 : compact && roomMode === 'focus' && SURFACE_VIEWS.includes(v) ? 0.3 : 0.5; };
 function place(aspect: number, cam: Cam, par = true) {
   const { vw, vh, W, H } = base(aspect);
   const Wz = W * cam.z, Hz = H * cam.z;
@@ -73,7 +73,8 @@ function camFor(id: SceneId, view: ViewId = useScene.getState().view): Cam {
   if (view === 'panel') return { x: 0.5, y: 0.5, z: 1 };
   if (id === 'global') {
     // téléphone en portrait : toute la maison d'un coup (plus besoin de glisser), fond flouté autour
-    if (compact && innerWidth / innerHeight < 0.8) { const { vw, W } = base(SCENES.global.aspect); return { x: 0.5, y: 0.5, z: vw / (W * 0.9) }; }
+    // téléphone en portrait : la maison en grand en haut de l'écran (la moitié haute), cadrée sur la maison et la piscine
+    if (compact && innerWidth / innerHeight < 0.8) { const { vh, H } = base(SCENES.global.aspect); return { x: 0.45, y: 0.5, z: (vh * 0.54) / H }; }
     return { x: 0.5, y: 0.5, z: 1 };
   }
   if (id === 'studio') { const sh = CAR_SHOTS[useScene.getState().carShot]; return fit('studio', sh.focus, compact ? 0.98 : 0.9); }

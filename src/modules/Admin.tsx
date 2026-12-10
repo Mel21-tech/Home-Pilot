@@ -73,7 +73,7 @@ function Library() {
         {typeof folder === 'string' && !['all', 'fav', 'expiring'].includes(folder) && <div style={{ marginTop: 10 }}><DeleteButton id={folder} label="ce dossier (les documents restent dans la bibliothèque)" after={() => setFolder('all')} /></div>}
       </aside>
       <section className="card panel">
-        <div className="inline" style={{ marginBottom: 14 }}>
+        <div className="inline docs-toolbar" style={{ marginBottom: 14 }}>
           <input className="input" placeholder="Rechercher un document…" value={q} onChange={(e) => setQ(e.target.value)} />
           <select className="input" value={cat} onChange={(e) => setCat(e.target.value)} style={{ flex: '0 1 180px' }}><option value="">Toutes catégories</option>{DOC_CATS.map((c) => <option key={c}>{c}</option>)}</select>
           <FileButton className="btn btn-gold" label="＋ Importer" multiple folder="documents" onFiles={(fs) => setOpen({ files: fs })} />

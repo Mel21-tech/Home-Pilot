@@ -12,7 +12,7 @@ export default function VehiclesPage() {
   const [open, setOpen] = useState<Item<VehicleData> | 'new' | null>(null);
   return (
     <div className="mod">
-      <ModHeader eyebrow="Garage" title="Véhicules" lead="Entretien, contrôle technique, assurance et dépenses, avec leurs échéances."
+      <ModHeader eyebrow="Voiture" title="Véhicules" lead="Entretien, contrôle technique, assurance et dépenses, avec leurs échéances."
         actions={<button className="btn btn-gold" onClick={() => setOpen('new')}>＋ Véhicule</button>} />
       {vehicles.length ? <div className="cards">{vehicles.map((v) => <VehicleCard key={v.id} v={v} onOpen={() => setOpen(v)} />)}</div>
         : <section className="card panel"><Empty title="Aucun véhicule" text="Ajoutez une voiture, une moto ou un vélo pour suivre son entretien et ses échéances." action={<button className="btn btn-gold" onClick={() => setOpen('new')}>＋ Ajouter un véhicule</button>} /></section>}

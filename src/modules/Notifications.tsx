@@ -22,7 +22,7 @@ export default function NotificationsPage() {
   const keys = (l: NotifView[]) => l.map((n) => n.key);
   return (
     <div className="mod">
-      <ModHeader eyebrow="Centre de notifications" title="Notifications" lead="Tout ce qui demande votre attention, au même endroit."
+      <ModHeader eyebrow="Hall" title="Notifications" lead="Tout ce qui demande votre attention, au même endroit."
         actions={tab !== 'prefs' && tab !== 'auto' && shown.length > 0 ? <button className="btn" onClick={() => patch((s) => ({ read: [...new Set([...s.read, ...keys(shown)])] }))}>Tout marquer comme lu</button> : undefined} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: 'todo', label: 'À traiter', count: todoCount }, { id: 'all', label: 'Toutes', count: list.filter((n) => !n.read && !n.archived).length }, { id: 'archived', label: 'Archivées' }, { id: 'auto', label: 'Automatisations' }, { id: 'prefs', label: 'Préférences' }]} />
       {tab === 'prefs' ? <Prefs /> : tab === 'auto' ? <Automations /> : <>

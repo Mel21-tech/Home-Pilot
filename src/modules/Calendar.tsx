@@ -40,7 +40,7 @@ export default function CalendarPage() {
 
   return (
     <div className="mod">
-      <ModHeader eyebrow="Entrée" title="Calendrier" lead="Vos rendez-vous, ceux du foyer, et tout ce qui arrive."
+      <ModHeader eyebrow="Salon" title="Calendrier" lead="Vos rendez-vous, ceux du foyer, et tout ce qui arrive."
         actions={<button className="btn btn-gold" onClick={() => setEdit({ date: new Date() })}>＋ Événement</button>} />
       <Tabs value={view} onChange={setView} tabs={[{ id: 'month', label: 'Mois' }, { id: 'week', label: 'Semaine' }, { id: 'agenda', label: 'Agenda' }, { id: 'avail', label: 'Disponibilités' }, { id: 'cals', label: 'Calendriers' }]} />
       {conflicts.size > 0 && view !== 'avail' && view !== 'cals' && <div className="warn-box" style={{ marginBottom: 14 }}>⚠ {conflicts.size / 2 >= 1 ? Math.ceil(conflicts.size / 2) : 1} conflit(s) d’agenda sur cette période : les événements concernés sont entourés en rouge.</div>}

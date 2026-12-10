@@ -19,7 +19,7 @@ export default function ProjectsPage() {
   const list = projects.filter((p) => status === 'all' || (status === 'done' ? p.data.status === 'terminé' : p.data.status !== 'terminé'));
   return (
     <div className="mod">
-      <ModHeader eyebrow="Projets" title="Projets à long terme" lead="Déménagement, travaux, achat d’une voiture… étapes, budget, documents et progression."
+      <ModHeader eyebrow="Cabane" title="Projets à long terme" lead="Déménagement, travaux, achat d’une voiture… étapes, budget, documents et progression."
         actions={<button className="btn btn-gold" onClick={() => setOpen('new')}>＋ Projet</button>} />
       <Tabs value={status} onChange={setStatus} tabs={[{ id: 'active', label: 'En cours' }, { id: 'done', label: 'Terminés' }, { id: 'all', label: 'Tous' }]} />
       {list.length ? <div className="cards">{list.map((p) => {

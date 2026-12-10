@@ -19,7 +19,7 @@ export function LivingPage() {
   const doneMonth = tasks.reduce((n, t) => n + (t.data.log ?? []).filter((l) => l.at.slice(0, 7) === today().slice(0, 7)).length, 0);
   return (
     <div className="mod">
-      <ModHeader eyebrow="Salon" title="Vie quotidienne" lead="Les tâches, leur répartition, l’entretien de la maison et vos habitudes." />
+      <ModHeader eyebrow="Cuisine" title="Vie quotidienne" lead="Les tâches, leur répartition, l’entretien de la maison et vos habitudes." />
       <div className="stats">
         <Stat label="À faire" value={open.length} />
         <Stat label="En retard" value={late.length} tone={late.length ? 'danger' : 'ok'} />

@@ -74,7 +74,7 @@ export default function Room() {
       if (entry === 'surfaces' && !compact) await stage.room('focus');
       else stage.room('dock', compact ? 0 : panelWidth() + 24);
       setOpen(true);
-    }, reduced ? 0 : 1000);
+    }, reduced ? 0 : 750);
     return () => clearTimeout(t);
   }, [here, entry]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!meta) return null;

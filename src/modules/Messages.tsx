@@ -45,7 +45,7 @@ export default function MessagesPage() {
   const muted = state.muted.includes(conv.id);
   return (
     <div className="mod">
-      <ModHeader eyebrow="Messagerie" title="Messages" lead="Conversation du foyer, échanges privés et discussions liées aux événements." />
+      <ModHeader eyebrow="Hall" title="Messages" lead="Conversation du foyer, échanges privés et discussions liées aux événements." />
       <div className={`chat card ${params.get('c') ? 'is-thread' : ''}`}>
         <aside className="chat__list">
           {convs.map((c) => {

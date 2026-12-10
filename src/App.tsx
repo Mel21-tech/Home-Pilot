@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
-import { HashRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { HashRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { startPerfWatch, usePerf } from './lib/perf';
 import { useAuth } from './lib/auth';
@@ -7,7 +7,7 @@ import { useData } from './lib/data';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Onboarding, { DataError } from './pages/Onboarding';
-import { Classic, Missing, Settings, Trash } from './pages/Pages';
+import { Missing, Settings, Trash } from './pages/Pages';
 import { AppShell } from './components/AppShell';
 import { LogoMark } from './brand/Logo';
 import './app.css';
@@ -85,7 +85,8 @@ function AnimatedRoutes() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/piece/:room" element={<Room />} />
             <Route path="/voiture" element={<Room />} />
-            <Route path="/classique" element={<Classic />} />
+            {/* l'ancienne « vue classique » est remplacée par le tableau de bord de l'accueil */}
+            <Route path="/classique" element={<Navigate to="/" replace />} />
             <Route path="/espace/:slug" element={<Space />} />
             <Route path="/finances" element={<Finance />} />
             <Route path="/projets" element={<Projects />} />

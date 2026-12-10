@@ -21,7 +21,7 @@ export default function FinancePage() {
   const owed = balances.filter((b) => b.amount > 0.009).length;
   return (
     <div className="mod">
-      <ModHeader eyebrow="Finances" title="Budget & dépenses" lead="Saisie manuelle, aucune connexion bancaire. Chaque action importante est confirmée."
+      <ModHeader eyebrow="Bibliothèque" title="Budget & dépenses" lead="Saisie manuelle, aucune connexion bancaire. Chaque action importante est confirmée."
         actions={<><button className="btn" onClick={() => setEdit({ preset: { type: 'income' } })}>＋ Revenu</button><button className="btn btn-gold" onClick={() => setEdit({ preset: { type: 'expense' } })}>＋ Dépense</button></>} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: 'overview', label: 'Vue d’ensemble' }, { id: 'tx', label: 'Opérations' }, { id: 'recurring', label: 'Récurrents', count: rec.filter((r) => r.data.active).length }, { id: 'budgets', label: 'Budgets', count: budgets.length }, { id: 'savings', label: 'Épargne' }, { id: 'balance', label: 'Équilibre', count: owed }]} />
       {tab === 'overview' && <Overview tx={tx} rec={rec} budgets={budgets} onOpen={(i) => setEdit({ item: i })} />}

@@ -469,3 +469,10 @@
 html.lite *, html.lite *::before, html.lite *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.12s !important; }
 html.lite .stage__plate img.stage__night { transition-duration: 0.6s !important; }
 html.lite .card, html.lite .sheet, html.lite .glass-room, html.lite .topbar, html.lite .tabbar { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; }
+
+/* ---------- audit : petites incohérences téléphone ---------- */
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .glass-room .mod-head h1 { display: none; }           /* nom déjà affiché sur la photo */
+  .docs-toolbar { flex-wrap: wrap; }
+  .docs-toolbar > .input { flex: 1 1 100%; }
+}

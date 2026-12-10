@@ -321,7 +321,7 @@ export const stage = {
     roomMode = mode; dockPx = px;
     const L = layers[front]; if (!L.scene) return;
     const g = ++gen; useScene.setState({ busy: true });
-    const ok = await pan(camFor(L.scene), 1300);
+    const ok = await pan(camFor(L.scene), mode === 'focus' ? 1000 : 1200);
     if (ok && g === gen) { useScene.setState({ busy: false }); tick(); }
   },
   /** Plans de la voiture (VANTA R) : profil, roue avant, face avant, style. */

@@ -60,6 +60,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     toast(`${who} : ${String((row.data as { body?: string }).body ?? 'pièce jointe').slice(0, 60)}`);
   }), [user?.id, loc.pathname]);
 
+  // à chaque changement de page on repart du haut (sinon le tableau de bord peut recouvrir la maison)
+  useEffect(() => { window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior }); }, [loc.pathname]);
+
   return (
     <div className={`shell ${inWorld ? 'shell--world' : 'shell--panel'} ${inWorld && loc.pathname !== '/' ? 'shell--room' : ''}`}>
       <SceneLayer />
@@ -67,7 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <button className="topbar__brand" onClick={() => nav('/')} aria-label="Accueil"><LogoLockup size={34} /></button>
         <nav className="topbar__nav">
           {NAV.map((n) => (
-            <NavLink key={n.to} to={n.to} end className={({ isActive }) => (isActive ? 'is-on' : '')}>
+            <NavLink key={n.to} to={n.to} end className={({ isActive }) => (isActive || (n.to === '/' && inWorld) ? 'is-on' : '')}>
               {n.label}{n.to === '/notifications' && badge > 0 && <span className="nav-badge">{badge}</span>}
             </NavLink>
           ))}
@@ -100,7 +103,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* barre d'onglets mobile */}
       <nav className="tabbar">
         {NAV.map((n) => (
-          <NavLink key={n.to} to={n.to} end className={({ isActive }) => (isActive ? 'is-on' : '')}>
+          <NavLink key={n.to} to={n.to} end className={({ isActive }) => (isActive || (n.to === '/' && inWorld) ? 'is-on' : '')}>
             <span style={{ position: 'relative' }}><Icon d={n.icon} />{n.to === '/notifications' && badge > 0 && <span className="nav-badge nav-badge--dot">{badge}</span>}</span><span>{n.label}</span>
           </NavLink>
         ))}

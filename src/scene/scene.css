@@ -464,3 +464,8 @@
   .stage--hub .stage__layer { background: #090b10 !important; }
   .stage__plate, .pin { will-change: auto; }
 }
+
+/* ---------- mode léger (appareil ralenti / économie d'énergie) ---------- */
+html.lite *, html.lite *::before, html.lite *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.12s !important; }
+html.lite .stage__plate img.stage__night { transition-duration: 0.6s !important; }
+html.lite .card, html.lite .sheet, html.lite .glass-room, html.lite .topbar, html.lite .tabbar { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; }

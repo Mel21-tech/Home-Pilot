@@ -14,6 +14,7 @@ import { useScene, type ViewId } from './store';
 import { ROOMS, isNightHour, panelSceneFor, roomByRoute, roomByView } from './rooms';
 import '../world/world.css';
 import './scene.css';
+import { usePerf } from '../lib/perf';
 
 const openRef: { fn: (view: string) => void } = { fn: () => {} };
 /** Ouvre un lieu de la maison (points de la vue globale, dock…) avec la même mise en scène. */
@@ -28,7 +29,8 @@ export function SceneLayer() {
   const view = useScene((s) => s.view);
   const arrived = useScene((s) => s.arrived);
   const rootRef = useRef<HTMLDivElement>(null);
-  const reduced = prefs.motion === 'off' || prefersReducedMotion();
+  const lite = usePerf((s) => s.lite);
+  const reduced = prefs.motion === 'off' || prefersReducedMotion() || lite;
   const night = useNight(prefs.ambiance);
   const { look, look2 } = useCarLook();
 

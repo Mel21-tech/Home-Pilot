@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { HashRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { startPerfWatch, usePerf } from './lib/perf';
 import { useAuth } from './lib/auth';
 import { useData } from './lib/data';
 import Login from './pages/Login';
@@ -38,6 +39,8 @@ const Boot = () => <div className="boot"><LogoMark size={72} animate /></div>;
 
 export default function App() {
   const { user, ready, init } = useAuth();
+  const lite = usePerf((s) => s.lite);
+  useEffect(() => { startPerfWatch(); }, []);
   const { status, error, load, reset } = useData();
   useEffect(() => { init(); }, [init]);
   useEffect(() => { if (user) load(); else reset(); }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -45,6 +48,7 @@ export default function App() {
   if (!ready) return <Boot />;
 
   return (
+    <MotionConfig reducedMotion={lite ? 'always' : 'user'}>
     <HashRouter>
       <AnimatePresence mode="wait">
         {!user ? (
@@ -66,6 +70,7 @@ export default function App() {
         )}
       </AnimatePresence>
     </HashRouter>
+    </MotionConfig>
   );
 }
 

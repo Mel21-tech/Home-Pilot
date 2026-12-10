@@ -43,7 +43,8 @@ function rateLimited(uid: string) {
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Méthode non autorisée' });
-  const key = process.env.ANTHROPIC_API_KEY;
+  // nettoie un copier-coller raté (espaces, retour à la ligne, guillemets)
+  const key = process.env.ANTHROPIC_API_KEY?.trim().replace(/^['"]|['"]$/g, '');
   if (!key) return res.status(503).json({ error: 'not_configured' });
   if (!SUPABASE_URL || !SUPABASE_ANON) return res.status(503).json({ error: 'Supabase non configuré côté serveur' });
 

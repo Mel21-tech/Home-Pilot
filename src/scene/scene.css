@@ -342,3 +342,46 @@
   .shell--world .hub .hub__scroll { display: none; }
 }
 @media (max-width: 760px) and (max-aspect-ratio: 4/5) and (max-height: 700px) { .hub__today button:nth-child(n + 3) { display: none; } }
+
+/* =====================================================================
+ * Téléphone : pièces repensées
+ * - en haut, la photo de la pièce avec retour + nom ;
+ * - en bas, le contenu dans un grand panneau, sans titre répété ;
+ * - plus de barre du bas ni de bouton assistant par-dessus le contenu.
+ * ===================================================================== */
+.room__hero { display: none; }
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .room--compact .room__bar { display: none; }
+  .room__hero { position: fixed; z-index: 26; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 64px); display: flex; align-items: center; gap: 12px; padding: 0 16px; pointer-events: none; color: #fff; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.6); }
+  .room__hero > * { pointer-events: auto; }
+  .room__hero div { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.1; }
+  .room__hero .eyebrow { font-size: 0.6rem; color: rgba(255, 255, 255, 0.8); margin: 0; }
+  .room__hero strong { font-size: 1.45rem; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .room__back, .room__full { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: #fff; font-size: 1.05rem; text-decoration: none; cursor: pointer;
+    background: rgba(10, 12, 18, 0.45); border: 1px solid rgba(255, 255, 255, 0.18); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .shell--world .shell__main :is(.room__hero) { pointer-events: auto; }
+  .sheet { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+  .sheet.sheet--full { height: 72dvh; max-height: 72dvh; }
+  .sheet.is-min { max-height: 96px; }
+  /* le nom est déjà sur la photo : pas de grand titre répété dans le panneau */
+  .sheet .mod-head :is(h1, .eyebrow, .muted, .link) { display: none; }
+  .sheet .mod-head { margin: 0 0 4px; }
+  .sheet .mod-head__row { justify-content: flex-start; min-height: 0; }
+  .sheet .mod-head__actions { width: 100%; }
+  .sheet .glass-room__tabs { padding: 4px 0 6px; }
+  .sheet .glass-room__body { padding: 0; overflow: visible; }
+  .room__splash { bottom: 32vh; }
+  .shell--room .assistant-fab { display: none; }
+  .glass-room, .glass-room--wide { max-height: 72dvh; height: 72dvh; padding-bottom: env(safe-area-inset-bottom); }
+  .glass-room__body { padding: 4px 14px 24px; }
+}
+@media (max-width: 760px) and (max-aspect-ratio: 4/5) and (max-height: 900px) { .hub__today button:nth-child(4) { display: none; } }
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .shell--room .topbar { display: none; }
+  .room__hero { top: calc(env(safe-area-inset-top) + 16px); }
+}
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .room__hero { top: 0; padding: calc(env(safe-area-inset-top) + 14px) 16px 26px; background: linear-gradient(180deg, rgba(4, 6, 10, 0.75), rgba(4, 6, 10, 0)); }
+  .sheet.sheet--full { height: 70dvh; max-height: 70dvh; }
+}
+@media (max-width: 760px), (max-aspect-ratio: 4/5) { .sheet .glass-room__body .mod, .sheet .mod { padding-top: 4px; } .sheet .mod-head { margin: 0; } .sheet .mod-head__row { gap: 0; } }

@@ -49,7 +49,7 @@ function base(aspect: number) {
   return { vw, vh, W, H: W / aspect };
 }
 /** Ancre verticale : sur téléphone, en pièce, le sujet monte au-dessus du panneau du bas. */
-const anchorY = () => { const v = useScene.getState().view; if (compact && v === 'hub') return 0.37; if (compact && roomMode === 'dock' && v !== 'car') return 0.1; return compact && v === 'car' ? 0.3 : compact && roomMode === 'focus' && SURFACE_VIEWS.includes(v) ? 0.3 : 0.5; };
+const anchorY = () => { const v = useScene.getState().view; if (compact && v === 'hub') return 0.37; if (compact && roomMode === 'dock' && v !== 'car') return 0.155; return compact && v === 'car' ? 0.3 : compact && roomMode === 'focus' && SURFACE_VIEWS.includes(v) ? 0.3 : 0.5; };
 function place(aspect: number, cam: Cam, par = true) {
   const { vw, vh, W, H } = base(aspect);
   const Wz = W * cam.z, Hz = H * cam.z;
@@ -81,7 +81,7 @@ function camFor(id: SceneId, view: ViewId = useScene.getState().view): Cam {
   if (roomMode === 'focus') return fit(id, f);
   const fx = f ? (f[0] + f[2]) / 2 : 0.5, fy = f ? (f[1] + f[3]) / 2 : 0.5;
   if (roomMode === 'dock') {
-    if (compact) return { x: fx, y: fy, z: 1.08 };
+    if (compact) { const { vw, W } = base(SCENES[id].aspect); return { x: 0.5, y: 0.5, z: vw / W }; } // téléphone : la pièce entière en bandeau au-dessus du panneau
     // la pièce reste visible à gauche du panneau : son centre d'intérêt au milieu de l'espace libre
     const { vw, W } = base(SCENES[id].aspect); const z = 1.12;
     return { x: fx + (vw / 2 - (vw - dockPx) / 2) / (W * z), y: fy, z };

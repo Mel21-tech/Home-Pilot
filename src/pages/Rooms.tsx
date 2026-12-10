@@ -71,7 +71,7 @@ export default function Room() {
     if (!here) return;
     if (entry === 'glass' || entry === 'car') { setOpen(true); return; }
     const t = setTimeout(async () => {
-      if (entry === 'surfaces') await stage.room('focus');
+      if (entry === 'surfaces' && !compact) await stage.room('focus');
       else stage.room('dock', compact ? 0 : panelWidth() + 24);
       setOpen(true);
     }, reduced ? 0 : 1000);
@@ -82,7 +82,15 @@ export default function Room() {
   const content = <RoomContent view={meta.view} compact={compact} />;
   const showFull = entry === 'car' || entry === 'glass';
   return (
-    <div className={`room ${entry === 'full' && open && !compact ? 'room--docked' : ''}`} style={{ ['--free' as string]: `${innerWidth - panelWidth() - 24}px` }}>
+    <div className={`room ${entry === 'full' && open && !compact ? 'room--docked' : ''} ${compact ? 'room--compact' : ''}`} style={{ ['--free' as string]: `${innerWidth - panelWidth() - 24}px` }}>
+      {compact && (
+        // téléphone : retour + nom de la pièce posés sur la photo, en haut (plus de barre en bas)
+        <motion.header className="room__hero" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.2 } }}>
+          <button className="room__back" onClick={() => nav('/')} aria-label="Retour à la maison">←</button>
+          <div><span className="eyebrow">{meta.label}</span><strong className="display">{meta.module}</strong></div>
+          {meta.full && entry !== 'full' && <Link className="room__full" to={meta.full} aria-label={meta.fullLabel}>↗</Link>}
+        </motion.header>
+      )}
       <motion.header className="room__bar" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.3 } }}>
         <button className="btn btn-glass" onClick={() => nav('/')}>← Maison</button>
         <div className="room__title"><span className="eyebrow">{meta.label}</span><strong className="display">{meta.module}</strong></div>
@@ -102,7 +110,7 @@ export default function Room() {
           : compact && entry !== 'glass' ? (
             <AnimatePresence>
               {here && open && (
-                <motion.section className={`sheet ${entry === 'full' ? 'sheet--full' : ''} ${sheet ? '' : 'is-min'}`} initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 32, stiffness: 240 }}>
+                <motion.section className={`sheet ${entry === 'full' || entry === 'surfaces' ? 'sheet--full' : ''} ${sheet ? '' : 'is-min'}`} initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 32, stiffness: 240 }}>
                   <button className="sheet__grip" onClick={() => setSheet((x) => !x)} aria-label={sheet ? 'Réduire' : 'Agrandir'}><span /></button>
                   <div className="sheet__body">{content}</div>
                 </motion.section>

@@ -105,11 +105,24 @@ const b64 = (s: string) => { const p = '='.repeat((4 - (s.length % 4)) % 4); con
 
 const sameKey = (a: ArrayBuffer | null | undefined, b: Uint8Array) => !!a && a.byteLength === b.length && new Uint8Array(a).every((x, i) => x === b[i]);
 /** Abonnement push de cet appareil (refait s'il a été créé avec une ancienne clé). */
+const withTimeout = <T,>(p: Promise<T>, ms: number, msg: string) => Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
 async function subscribe(key: Uint8Array): Promise<PushSubscription> {
-  const reg = await navigator.serviceWorker.ready;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('Notifications push non prises en charge ici. Sur iPhone : ouvre Home Pilot depuis l’icône de l’écran d’accueil (pas depuis Safari).');
+  const reg = await withTimeout(navigator.serviceWorker.ready, 10000, 'L’appli n’est pas encore prête (service en arrière-plan). Ferme-la à fond, rouvre-la et réessaie.');
   let sub = await reg.pushManager.getSubscription();
   if (sub && !sameKey(sub.options?.applicationServerKey, key)) { await sub.unsubscribe().catch(() => {}); sub = null; }
-  return sub ?? reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key as BufferSource });
+  return sub ?? withTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key as BufferSource }), 15000, 'L’iPhone n’a pas répondu pour l’abonnement aux notifications. Réessaie.');
+}
+
+/** Cet appareil est-il réellement abonné (avec la bonne clé) ? */
+export async function pushDeviceStatus(): Promise<'on' | 'off' | 'unsupported'> {
+  try {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || typeof Notification === 'undefined') return 'unsupported';
+    if (Notification.permission !== 'granted') return 'off';
+    const reg = await withTimeout(navigator.serviceWorker.ready, 5000, 'sw');
+    const sub = await reg.pushManager.getSubscription();
+    return sub && VAPID && sameKey(sub.options?.applicationServerKey, b64(VAPID)) ? 'on' : 'off';
+  } catch { return 'off'; }
 }
 
 /** À l'ouverture : si les notifs sont autorisées, on ré-enregistre l'appareil (l'iPhone change parfois d'abonnement). */

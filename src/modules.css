@@ -340,3 +340,6 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 /* téléphone : conversation ouverte → on cache le grand titre pour lui laisser la place */
 @media (max-width: 760px) { .mod--thread > .mod-head { display: none; } }
 @media (max-width: 760px) { .shell:has(.mod--thread) .assistant-fab, .shell:has(.chat.is-thread) .assistant-fab { display: none; } }
+.push-status { font-size: 13px; line-height: 1.45; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line, rgba(255,255,255,.1)); color: var(--muted, #9aa3b2); }
+.push-status--on { color: #c9e9cf; border-color: rgba(110, 200, 130, .35); background: rgba(110, 200, 130, .08); }
+.push-status--err { color: #f2c0b5; border-color: rgba(230, 120, 95, .4); background: rgba(230, 120, 95, .08); }

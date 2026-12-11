@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db, useKind, useMembers, type Item } from '../lib/data';
 import { AUTOMATION_LABEL, CATEGORIES, type AutomationData, type AutomationType, type NotifCategory } from '../lib/notifyCore';
-import { enablePush, testPush, pushConfigured, useNotifications, useNotifPrefs, useNotifState, type NotifView } from '../lib/notifications';
+import { enablePush, pushDeviceStatus, testPush, useNotifications, useNotifPrefs, useNotifState, type NotifView } from '../lib/notifications';
 import { EXPENSE_CATEGORIES, eur } from '../lib/money';
 import { WEEKDAYS } from '../lib/dates';
 import { confirmDialog, Empty, F, ModHeader, Modal, run, Tabs, toast, num } from '../components/ui';
@@ -55,6 +55,15 @@ function Prefs() {
   const [p, save] = useNotifPrefs();
   const set = (x: Partial<typeof p>) => run(save(x));
   const perm = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
+  const [dev, setDev] = useState<'on' | 'off' | 'unsupported' | 'busy'>('off');
+  const [pushErr, setPushErr] = useState('');
+  useEffect(() => { pushDeviceStatus().then(setDev); }, []);
+  const activate = async () => {
+    setDev('busy'); setPushErr('');
+    try { toast(await enablePush()); set({ channels: { ...p.channels, push: true } }); }
+    catch (err) { setPushErr((err as Error).message); }
+    setDev(await pushDeviceStatus());
+  };
   return (
     <div className="grid-2" style={{ alignItems: 'start' }}>
       <section className="card panel" style={{ display: 'grid', gap: 16 }}>
@@ -68,14 +77,21 @@ function Prefs() {
       <section className="card panel" style={{ display: 'grid', gap: 16 }}>
         <h3 className="eyebrow" style={{ margin: 0 }}>Canaux</h3>
         <label className="switch"><input type="checkbox" checked={p.channels.inapp} onChange={(e) => set({ channels: { ...p.channels, inapp: e.target.checked } })} /> Dans l’application</label>
-        <label className="switch"><input type="checkbox" checked={p.channels.push} onChange={async (e) => {
-          if (e.target.checked) { try { toast(await enablePush()); } catch (err) { toast((err as Error).message, 'err'); return; } }
-          set({ channels: { ...p.channels, push: e.target.checked } });
+        <label className="switch"><input type="checkbox" checked={p.channels.push && dev === 'on'} disabled={dev === 'busy'} onChange={(e) => {
+          if (e.target.checked) activate(); else set({ channels: { ...p.channels, push: false } });
         }} /> Notifications push sur cet appareil</label>
-        <small className="muted">Autorisation : {perm === 'granted' ? 'accordée' : perm === 'denied' ? 'refusée (à réactiver dans le navigateur)' : perm === 'unsupported' ? 'non prise en charge — sur iPhone/iPad, installez d’abord l’app sur l’écran d’accueil' : 'pas encore demandée'}{pushConfigured ? '' : ' · envois serveur non configurés (VAPID)'}.</small>
+        <div className={`push-status push-status--${dev === 'on' && p.channels.push ? 'on' : pushErr ? 'err' : 'off'}`}>
+          {dev === 'busy' ? '⏳ Activation en cours… (accepte la demande de l’iPhone)'
+            : dev === 'on' && p.channels.push ? '✅ Cet appareil est bien enregistré : tu recevras les notifs même appli fermée.'
+            : dev === 'unsupported' ? 'Non disponible ici. Sur iPhone : ouvre Home Pilot depuis l’icône de l’écran d’accueil.'
+            : perm === 'denied' ? '⛔ Notifications refusées. Réglages iPhone → Notifications → Home Pilot → Autoriser.'
+            : pushErr ? `❌ ${pushErr}`
+            : 'Pas encore activé sur cet appareil.'}
+        </div>
+        {dev !== 'busy' && dev !== 'unsupported' && perm !== 'denied' && !(dev === 'on' && p.channels.push) && <button className="btn btn-sm btn-gold" onClick={activate}>Activer les notifications sur cet appareil</button>}
         <label className="switch"><input type="checkbox" checked={p.channels.email} onChange={(e) => set({ channels: { ...p.channels, email: e.target.checked } })} /> Récapitulatif par e-mail</label>
         <small className="muted">L’e-mail nécessite la configuration d’un service d’envoi (Resend) côté serveur — voir README. Aucune notification n’est envoyée sans votre accord.</small>
-        {p.channels.push && <button className="btn btn-sm" onClick={async () => { try { await enablePush(); toast(await testPush()); } catch (err) { toast((err as Error).message, 'err'); } }}>Envoyer une notification de test sur mes appareils</button>}
+        {p.channels.push && dev === 'on' && <button className="btn btn-sm" onClick={async () => { try { await enablePush(); toast(await testPush()); } catch (err) { toast((err as Error).message, 'err'); } }}>Envoyer une notification de test sur mes appareils</button>}
       </section>
     </div>
   );

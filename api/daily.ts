@@ -27,7 +27,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const vapidPub = VAPID_PUBLIC_KEY, vapidPriv = process.env.VAPID_PRIVATE_KEY?.replace(/[\s"'`]/g, '');
   const pushOn = !!(vapidPub && vapidPriv);
-  if (pushOn) webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:contact@example.com', vapidPub!, vapidPriv!);
+  if (pushOn) webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'https://home-pilot-six.vercel.app', vapidPub!, vapidPriv!);
   const resend = process.env.RESEND_API_KEY, from = process.env.EMAIL_FROM || 'Home Pilot <onboarding@resend.dev>';
 
   // heure de Paris (les préférences sont exprimées en heure locale)

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db, useKind, useMembers, type Item } from '../lib/data';
 import { AUTOMATION_LABEL, CATEGORIES, type AutomationData, type AutomationType, type NotifCategory } from '../lib/notifyCore';
-import { enablePush, pushConfigured, useNotifications, useNotifPrefs, useNotifState, type NotifView } from '../lib/notifications';
+import { enablePush, testPush, pushConfigured, useNotifications, useNotifPrefs, useNotifState, type NotifView } from '../lib/notifications';
 import { EXPENSE_CATEGORIES, eur } from '../lib/money';
 import { WEEKDAYS } from '../lib/dates';
 import { confirmDialog, Empty, F, ModHeader, Modal, run, Tabs, toast, num } from '../components/ui';
@@ -75,7 +75,7 @@ function Prefs() {
         <small className="muted">Autorisation : {perm === 'granted' ? 'accordée' : perm === 'denied' ? 'refusée (à réactiver dans le navigateur)' : perm === 'unsupported' ? 'non prise en charge — sur iPhone/iPad, installez d’abord l’app sur l’écran d’accueil' : 'pas encore demandée'}{pushConfigured ? '' : ' · envois serveur non configurés (VAPID)'}.</small>
         <label className="switch"><input type="checkbox" checked={p.channels.email} onChange={(e) => set({ channels: { ...p.channels, email: e.target.checked } })} /> Récapitulatif par e-mail</label>
         <small className="muted">L’e-mail nécessite la configuration d’un service d’envoi (Resend) côté serveur — voir README. Aucune notification n’est envoyée sans votre accord.</small>
-        {perm === 'granted' && <button className="btn btn-sm" onClick={() => navigator.serviceWorker?.ready.then((r) => r.showNotification('Home Pilot', { body: 'Les notifications fonctionnent ✓', icon: './favicon.svg' }))}>Envoyer une notification de test</button>}
+        {p.channels.push && <button className="btn btn-sm" onClick={async () => { try { await enablePush(); toast(await testPush()); } catch (err) { toast((err as Error).message, 'err'); } }}>Envoyer une notification de test sur mes appareils</button>}
       </section>
     </div>
   );

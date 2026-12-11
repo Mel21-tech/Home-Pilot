@@ -3,6 +3,7 @@ import { HashRouter, Navigate, Route, Routes, useLocation, useParams } from 'rea
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { startPerfWatch, usePerf } from './lib/perf';
 import { useAuth } from './lib/auth';
+import { refreshPush } from './lib/notifications';
 import { useData } from './lib/data';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
@@ -41,6 +42,7 @@ export default function App() {
   const { user, ready, init } = useAuth();
   const lite = usePerf((s) => s.lite);
   useEffect(() => { startPerfWatch(); }, []);
+  useEffect(() => { if (user) refreshPush(); }, [user?.id]);
   const { status, error, load, reset } = useData();
   useEffect(() => { init(); }, [init]);
   useEffect(() => { if (user) load(); else reset(); }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps

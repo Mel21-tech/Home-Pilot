@@ -103,6 +103,38 @@ const VAPID: string | undefined = VAPID_PUBLIC_KEY;
 export const pushConfigured = !!VAPID && !!supabase;
 const b64 = (s: string) => { const p = '='.repeat((4 - (s.length % 4)) % 4); const raw = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...raw].map((c) => c.charCodeAt(0))); };
 
+const sameKey = (a: ArrayBuffer | null | undefined, b: Uint8Array) => !!a && a.byteLength === b.length && new Uint8Array(a).every((x, i) => x === b[i]);
+/** Abonnement push de cet appareil (refait s'il a été créé avec une ancienne clé). */
+async function subscribe(key: Uint8Array): Promise<PushSubscription> {
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && !sameKey(sub.options?.applicationServerKey, key)) { await sub.unsubscribe().catch(() => {}); sub = null; }
+  return sub ?? reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key as BufferSource });
+}
+
+/** À l'ouverture : si les notifs sont autorisées, on ré-enregistre l'appareil (l'iPhone change parfois d'abonnement). */
+export async function refreshPush() {
+  try {
+    if (!pushConfigured || typeof Notification === 'undefined' || Notification.permission !== 'granted' || !('serviceWorker' in navigator)) return;
+    const sub = (await subscribe(b64(VAPID!))).toJSON();
+    await supabase!.from('push_subscriptions').upsert({ endpoint: sub.endpoint, keys: sub.keys }, { onConflict: 'endpoint' });
+  } catch { /* silencieux */ }
+}
+
+/** Envoie une notif de test sur mes appareils et renvoie un diagnostic lisible. */
+export async function testPush(): Promise<string> {
+  const { data } = await supabase!.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error('Session expirée, reconnecte-toi.');
+  const r = await fetch('/api/notify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ test: true }) });
+  const j = await r.json().catch(() => ({})) as { error?: string; devices?: number; results?: string[] };
+  if (!r.ok) throw new Error(j.error ?? `Erreur serveur ${r.status}`);
+  if (!j.devices) throw new Error('Aucun appareil enregistré : active d’abord « Notifications push sur cet appareil ».');
+  const ok = j.results!.filter((x) => x === 'ok').length;
+  if (ok === j.devices) return `Notif envoyée sur ${ok} appareil${ok > 1 ? 's' : ''} ✅ (elle peut mettre quelques secondes)`;
+  throw new Error(`Envoyée sur ${ok}/${j.devices} appareils. Refus : ${j.results!.filter((x) => x !== 'ok').join(' | ')}`);
+}
+
 /** Demande l'autorisation et enregistre l'appareil pour les notifications push. */
 export async function enablePush(): Promise<string> {
   if (typeof Notification === 'undefined') throw new Error('Notifications non prises en charge par ce navigateur. Sur iPhone/iPad : installez d’abord Home Pilot sur l’écran d’accueil (Partager → Sur l’écran d’accueil).');
@@ -112,8 +144,7 @@ export async function enablePush(): Promise<string> {
   let key: Uint8Array;
   try { key = b64(VAPID!); } catch { key = new Uint8Array(); }
   if (key.length !== 65 || key[0] !== 4) throw new Error(`Clé de notifications invalide.`);
-  const reg = await navigator.serviceWorker.ready;
-  const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key as BufferSource }));
+  const sub = await subscribe(key);
   const json = sub.toJSON();
   const { error } = await supabase!.from('push_subscriptions').upsert({ endpoint: json.endpoint, keys: json.keys }, { onConflict: 'endpoint' });
   if (error) throw new Error(error.message);

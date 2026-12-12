@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from '../lib/auth';
 import { usePrefs, useUserPrefs, WIDGET_META, type WidgetItem, type WidgetKind, type WidgetSize } from '../lib/prefs';
 import { WidgetContent } from './WidgetContent';
+import { Priorities } from './Priorities';
 
 const SIZES: WidgetSize[] = ['s', 'm', 'l'];
 const SIZE_LABEL: Record<WidgetSize, string> = { s: 'Petit', m: 'Moyen', l: 'Large' };
@@ -57,6 +58,7 @@ export function WidgetBoard() {
           </AnimatePresence>
         </div>
       </div>
+      <Priorities />
 
       <motion.div layout className={`board__grid ${edit ? 'is-edit' : ''}`}>
         <AnimatePresence>

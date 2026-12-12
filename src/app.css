@@ -194,3 +194,35 @@ input[type='range'] { accent-color: var(--gold); }
   .classic, .settings { grid-template-columns: 1fr; }
   .page { padding: 84px 16px 160px; }
 }
+
+/* Priorités du jour (accueil) */
+.prio { margin-bottom: 22px; padding: 18px 20px; display: grid; gap: 12px; }
+.prio__head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.prio__sum { margin: 4px 0 0; font-size: 1.05rem; font-weight: 600; }
+.prio__all { background: none; border: 0; color: var(--champagne, #e8c690); font: inherit; font-size: 0.86rem; cursor: pointer; min-height: 44px; padding: 0 4px; }
+.prio__empty { margin: 0; }
+.prio__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.prio__item { display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.07); min-height: 56px; }
+.prio__item.is-late { border-color: rgba(230, 120, 95, 0.4); background: rgba(230, 120, 95, 0.07); }
+.prio__item.is-late small { color: #f0b3a3; }
+.prio__tick { width: 28px; height: 28px; flex: none; }
+.prio__txt { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.prio__txt strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.prio__txt small { color: var(--muted, #9aa3b2); font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prio__txt small.is-late { color: #f0b3a3; }
+.prio__acts { display: flex; gap: 6px; flex: none; }
+.prio__btn { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.05); color: inherit; font: inherit; font-size: 0.8rem; cursor: pointer; white-space: nowrap; }
+.prio__btn:hover { border-color: var(--champagne, #e8c690); }
+.prio__btn:disabled, .prio__tick:disabled { opacity: 0.5; }
+.prio__link { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; padding: 0; min-height: 44px; }
+.prio__ico { width: 28px; text-align: center; flex: none; }
+.prio__go { color: var(--muted, #9aa3b2); font-size: 1.3rem; padding: 0 6px; }
+@media (max-width: 560px) {
+  .prio { padding: 14px; }
+  .prio__item { flex-wrap: wrap; }
+  .prio__acts { width: 100%; padding-left: 40px; }
+  .prio__btn { flex: 1; }
+}
+.prio .prio__sum, .prio .prio__txt strong, .prio .prio__txt small, .prio .prio__btn, .prio .prio__all { text-transform: none; letter-spacing: normal; }
+.prio .prio__txt strong { font-size: 0.98rem; }
+@media (max-width: 560px) { .prio__btn { flex: 0 1 auto; min-width: 96px; } }

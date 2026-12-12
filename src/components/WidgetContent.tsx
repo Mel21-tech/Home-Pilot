@@ -11,11 +11,8 @@ import { goalProgress, toggleTask } from '../modules/shared';
 import { Progress } from './ui';
 import { useNotifications } from '../lib/notifications';
 import { askAssistant } from './Assistant';
+import { greeting, taskSummary, taskSummaryText } from '../lib/summary';
 
-function greeting() {
-  const h = new Date().getHours();
-  return h < 6 ? 'Bonne nuit' : h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir';
-}
 const Empty = ({ text }: { text: string }) => <div className="w-empty"><p>{text}</p></div>;
 
 export function WidgetContent({ kind }: { kind: WidgetKind }) {
@@ -39,14 +36,13 @@ function useUpcoming(days: number) {
 
 function Today() {
   const { user } = useAuth();
-  const me = useMe();
   const occ = useUpcoming(1).filter((o) => sameDay(o.start, new Date()));
-  const tasks = useKind<TaskData>('task').filter((t) => !t.data.done && t.data.due && t.data.due <= today() && (!t.data.assignee || t.data.assignee === me.id));
+  const sum = taskSummary(useKind<TaskData>('task'));
   const dl = useDeadlines(3).filter((d) => d.source !== 'Tâche');
   const d = new Date();
   const parts = [
     occ.length ? `${occ.length} événement${occ.length > 1 ? 's' : ''} aujourd’hui` : 'aucun événement aujourd’hui',
-    tasks.length ? `${tasks.length} tâche${tasks.length > 1 ? 's' : ''} à faire` : 'aucune tâche urgente',
+    taskSummaryText(sum),
     dl.length ? `${dl.length} échéance${dl.length > 1 ? 's' : ''} d’ici 3 jours` : null,
   ].filter(Boolean);
   return (
@@ -69,7 +65,7 @@ function Tasks() {
   const me = useMe();
   const list = useKind<TaskData>('task').filter((t) => !t.data.done && (t.data.priority === 'haute' || (t.data.due && t.data.due <= ymd(addDays(new Date(), 2)))))
     .sort((a, b) => ((a.data.due ?? '9') < (b.data.due ?? '9') ? -1 : 1)).slice(0, 4);
-  if (!list.length) return <Empty text="Aucune tâche urgente." />;
+  if (!list.length) return <Empty text="Rien à faire dans les 2 prochains jours." />;
   return <div className="w-list">{list.map((t) => (
     <div key={t.id} className="w-line" onClick={(e) => e.stopPropagation()}>
       <button className="tick" style={{ width: 22, height: 22 }} onClick={() => toggleTask(t, me.id)} aria-label="Terminer" />

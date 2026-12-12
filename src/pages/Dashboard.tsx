@@ -5,6 +5,7 @@ import { useScene } from '../scene/store';
 import { openRoom, usePinInfo } from '../scene/SceneLayer';
 import { ROOMS } from '../scene/rooms';
 import { RoomIcon } from './RoomIcons';
+import { greeting } from '../lib/summary';
 
 /* La vue globale : la maison entière, fixe (jour ou nuit selon l'heure),
  * avec ses points d'accès ; le tableau de bord personnalisable en dessous. */
@@ -14,8 +15,7 @@ export default function Dashboard() {
   const night = useScene((s) => s.night);
   const inHub = arrived === 'hub';
   const info = usePinInfo();
-  const h = new Date().getHours();
-  const hello = h < 5 || h >= 18 ? 'Bonsoir' : 'Bonjour';
+  const hello = greeting();
   return (
     <div className="hub">
       <section className="hub__stage">

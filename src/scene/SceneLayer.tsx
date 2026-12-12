@@ -5,6 +5,7 @@ import { prefersReducedMotion, useUserPrefs } from '../lib/prefs';
 import { useKind, useMe } from '../lib/data';
 import { useDeadlines, expandEvents } from '../lib/deadlines';
 import { addDays, fShort, fTime, relDay, sameDay, startOfWeek, today, ymd } from '../lib/dates';
+import { taskSummary } from '../lib/summary';
 import { unreadCount, useNotifications } from '../lib/notifications';
 import type { EventData, ProjectData, ReminderData, SessionData, TaskData, TripData, TransactionData } from '../lib/types';
 import { useCarLook } from '../world/carLook';
@@ -127,8 +128,7 @@ export function usePinInfo(): Record<string, PinInfo> {
   const deadlines = useDeadlines(30);
   return useMemo(() => {
     const t0 = today();
-    const open = tasks.filter((t) => !t.data.done);
-    const late = open.filter((t) => t.data.due && t.data.due < t0).length;
+    const ts = taskSummary(tasks, t0);
     const s = new Date(); s.setHours(0, 0, 0, 0);
     const soon = expandEvents(events, s, addDays(s, 30)).filter((o) => o.end > new Date());
     const next = soon[0];
@@ -148,7 +148,7 @@ export function usePinInfo(): Record<string, PinInfo> {
     const spent = tx.filter((t) => t.data.type === 'expense' && t.data.date.startsWith(month)).reduce((a, t) => a + t.data.amount, 0);
     return {
       hall: { text: unread ? `${unread} non lu${unread > 1 ? 's' : ''}` : 'Messages & notifications', alert: unread || undefined },
-      kitchen: { text: open.length ? `${open.length} tâche${open.length > 1 ? 's' : ''}${late ? ` · ${late} en retard` : ''}` : 'Tout est fait', alert: late || undefined },
+      kitchen: { text: ts.open ? `${ts.open} tâche${ts.open > 1 ? 's' : ''}${ts.late ? ` · ${ts.late} en retard` : ts.dueToday ? ` · ${ts.dueToday} aujourd’hui` : ''}` : 'Tout est fait', alert: ts.urgent || undefined },
       living: { text: next ? `${next.item.data.title} · ${sameDay(next.start, new Date()) ? fTime(next.start) : fShort(next.start)}` : 'Aucun événement prévu', alert: todayEv || undefined },
       office: { text: admin.length ? `${admin.length} échéance${admin.length > 1 ? 's' : ''} sous 30 j` : 'Aucune échéance proche', alert: adminSoon || undefined },
       bedroom: { text: rem.length ? `${rem.length} rappel${rem.length > 1 ? 's' : ''} perso` : 'Notes & espace perso', alert: remDue || undefined },

@@ -219,16 +219,16 @@ async function circle(next: SceneId, cam: Cam, from: { pt?: Pt; screen?: [number
   const C = layers![front], N = back();
   const { vw, vh } = base(1);
   const load = Promise.race([preload(next), new Promise<void>((r) => setTimeout(r, 4000))]);
-  if (from.pt && C.scene) {
+  if (from.pt && C.scene && !compact) {
     const c0 = { ...C.cam };
-    await tween(520, (t) => { const k = inOut(t); C.cam = { x: lerp(c0.x, from.pt![0], k), y: lerp(c0.y, from.pt![1], k), z: c0.z * lerp(1, 1.9, k) }; write(C); });
+    await tween(260, (t) => { const k = inOut(t); C.cam = { x: lerp(c0.x, from.pt![0], k), y: lerp(c0.y, from.pt![1], k), z: c0.z * lerp(1, 1.9, k) }; write(C); });
   }
   await load;
   setScene(N, next);
   const o = (from.pt && C.scene ? toScreen(from.pt) : null) ?? from.screen ?? [vw / 2, vh / 2];
   const R = Math.hypot(Math.max(o[0], vw - o[0]), Math.max(o[1], vh - o[1])) + 4;
   N.el.style.zIndex = '2'; C.el.style.zIndex = '1'; N.el.style.opacity = '1';
-  const ok = await tween(1050, (t) => {
+  const ok = await tween(650, (t) => {
     // rayon interpolé en échelle logarithmique : démarrage net, fin douce
     const r = Math.exp(lerp(Math.log(2), Math.log(R), outExpo(t)));
     N.el.style.clipPath = `circle(${r.toFixed(1)}px at ${o[0].toFixed(0)}px ${o[1].toFixed(0)}px)`;
@@ -335,7 +335,7 @@ export const stage = {
     roomMode = mode; dockPx = px;
     const L = layers[front]; if (!L.scene) return;
     const g = ++gen; useScene.setState({ busy: true });
-    const ok = await pan(camFor(L.scene), mode === 'focus' ? 1000 : 1200);
+    const ok = await pan(camFor(L.scene), mode === 'focus' ? 750 : 800);
     if (ok && g === gen) { useScene.setState({ busy: false }); tick(); }
   },
   /** Plans de la voiture (VANTA R) : profil, roue avant, face avant, style. */

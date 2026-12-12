@@ -43,6 +43,8 @@ export default function App() {
   const lite = usePerf((s) => s.lite);
   useEffect(() => { startPerfWatch(); }, []);
   useEffect(() => { if (user) refreshPush(); }, [user?.id]);
+  // pièces préchargées en arrière-plan : entrer dans une pièce n'attend plus le réseau
+  useEffect(() => { if (user) { const t = setTimeout(() => import('./pages/Rooms').then((m) => m.preloadRooms()).catch(() => {}), 1200); return () => clearTimeout(t); } }, [user?.id]);
   const { status, error, load, reset } = useData();
   useEffect(() => { init(); }, [init]);
   useEffect(() => { if (user) load(); else reset(); }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -80,8 +82,8 @@ export default function App() {
 function AnimatedRoutes() {
   const loc = useLocation();
   return (
-    <AnimatePresence mode="wait">
-      <motion.div key={loc.pathname} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
+    <AnimatePresence mode="popLayout" initial={false}>
+      <motion.div key={loc.pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: { duration: 0.2, ease: [0.22, 1, 0.36, 1] } }} exit={{ opacity: 0, transition: { duration: 0.1 } }}>
         <Suspense fallback={<Boot />}>
           <Routes location={loc}>
             <Route path="/" element={<Dashboard />} />

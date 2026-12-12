@@ -16,7 +16,6 @@ import { CAR_BODIES, CAR_COLORS, SCENES, SURFACES, type SurfaceId } from '../sce
 import { roomByRoute } from '../scene/rooms';
 import { useCarLook } from '../world/carLook';
 import type { CarBody } from '../world/Car';
-import { prefersReducedMotion } from '../lib/prefs';
 
 const AdminPage = lazy(() => import('../modules/Admin'));
 const MessagesPage = lazy(() => import('../modules/Messages'));
@@ -28,6 +27,12 @@ const PersonalPage = lazy(() => import('../modules/Personal'));
 const FinancePage = lazy(() => import('../modules/Finance'));
 const ProjectsPage = lazy(() => import('../modules/Projects'));
 const CouplePage = lazy(() => import('../modules/Couple'));
+/** Précharge le code des pièces quand la maison est au repos : l'entrée dans une pièce n'attend plus le réseau. */
+export function preloadRooms() {
+  const load = () => { [() => import('../modules/Admin'), () => import('../modules/Messages'), () => import('../modules/Notifications'), () => import('../modules/Calendar'), () => import('../modules/Finance'), () => import('../modules/Personal'), () => import('../modules/Projects'), () => import('../modules/Travel'), () => import('../modules/Couple'), () => import('../modules/Activities')].forEach((f) => f().catch(() => {})); };
+  const ric = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback;
+  if (ric) ric(load); else setTimeout(load, 1500);
+}
 
 /* =====================================================================
  * Pièces immersives : la caméra entre dans la pièce, puis les widgets
@@ -63,42 +68,46 @@ export default function Room() {
   const [sheet, setSheet] = useState(true);
   const [open, setOpen] = useState(false);
   const entry = meta ? entryOf(meta.view) : 'full';
-  const reduced = prefersReducedMotion();
-  useEffect(() => { const k = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.modal-back') && nav('/'); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [nav]);
-  // Vue d'ensemble de la pièce un court instant, puis le contenu arrive
+    useEffect(() => { const k = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.modal-back') && nav('/'); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [nav]);
+  // Le panneau s'ouvre dès le clic (titre + squelette) ; la caméra finit son mouvement derrière.
+  // Seuls les widgets posés sur le décor (cuisine sur grand écran, garage) attendent d'être arrivés.
+  const onDecor = (entry === 'surfaces' && !compact) || entry === 'car';
   useEffect(() => {
+    if (!onDecor) { setOpen(true); return; }
     setOpen(false);
     if (!here) return;
-    if (entry === 'glass' || entry === 'car') { setOpen(true); return; }
-    const t = setTimeout(async () => {
-      if (entry === 'surfaces' && !compact) await stage.room('focus');
-      else stage.room('dock', compact ? 0 : panelWidth() + 24);
-      setOpen(true);
-    }, reduced ? 0 : 750);
-    return () => clearTimeout(t);
-  }, [here, entry]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (entry === 'car') { setOpen(true); return; }
+    let live = true;
+    stage.room('focus').then(() => { if (live) setOpen(true); });
+    return () => { live = false; };
+  }, [here, entry, onDecor]); // eslint-disable-line react-hooks/exhaustive-deps
+  // arrivé dans la pièce : la photo se décale à côté du panneau (grand écran) ou se cadre (téléphone)
+  useEffect(() => {
+    if (!here || onDecor || entry === 'glass') return;
+    stage.room('dock', compact ? 0 : panelWidth() + 24);
+  }, [here]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!meta) return null;
 
   const content = <RoomContent view={meta.view} compact={compact} />;
   const showFull = entry === 'car' || entry === 'glass';
   return (
-    <div className={`room ${entry === 'full' && open && !compact ? 'room--docked' : ''} ${compact ? 'room--compact' : ''}`} style={{ ['--free' as string]: `${innerWidth - panelWidth() - 24}px` }}>
+    <div className={`room ${entry === 'full' && here && !compact ? 'room--docked' : ''} ${compact ? 'room--compact' : ''}`} style={{ ['--free' as string]: `${innerWidth - panelWidth() - 24}px` }}>
       {compact && (
         // téléphone : retour + nom de la pièce posés sur la photo, en haut (plus de barre en bas)
-        <motion.header className="room__hero" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.2 } }}>
+        <motion.header className="room__hero" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0, transition: { duration: 0.2 } }}>
           <button className="room__back" onClick={() => nav('/')} aria-label="Retour à la maison">←</button>
           <div><span className="eyebrow">{meta.label}</span><strong className="display">{meta.module}</strong></div>
           {meta.full && entry !== 'full' && <Link className="room__full" to={meta.full} aria-label={meta.fullLabel}>↗</Link>}
         </motion.header>
       )}
-      <motion.header className="room__bar" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.3 } }}>
+      <motion.header className="room__bar" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0, transition: { duration: 0.2 } }}>
         <button className="btn btn-glass" onClick={() => nav('/')}>← Maison</button>
         <div className="room__title"><span className="eyebrow">{meta.label}</span><strong className="display">{meta.module}</strong></div>
         {meta.full && (showFull || entry === 'surfaces') && <Link className="btn btn-glass" to={meta.full}>{meta.fullLabel} ↗</Link>}
       </motion.header>
       <AnimatePresence>
-        {here && !open && entry !== 'car' && (
-          <motion.div className="room__splash" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0, transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] } }} exit={{ opacity: 0, y: -8, transition: { duration: 0.35 } }}>
+        {onDecor && !open && entry !== 'car' && (
+          <motion.div className="room__splash" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: { duration: 0.25, ease: [0.22, 1, 0.36, 1] } }} exit={{ opacity: 0, y: -8, transition: { duration: 0.35 } }}>
             <span className="eyebrow">{meta.module}</span><strong className="display">{meta.label}</strong>
           </motion.div>
         )}
@@ -109,19 +118,19 @@ export default function Room() {
           ? createPortal(<div className={`surfaces ${here ? 'is-on' : ''}`}>{here && content}</div>, document.getElementById('surface-root') ?? document.body)
           : compact && entry !== 'glass' ? (
             <AnimatePresence>
-              {here && open && (
-                <motion.section className={`sheet ${entry === 'full' || entry === 'surfaces' ? 'sheet--full' : ''} ${sheet ? '' : 'is-min'}`} initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 32, stiffness: 240 }}>
+              {open && (
+                <motion.section className={`sheet ${entry === 'full' || entry === 'surfaces' ? 'sheet--full' : ''} ${sheet ? '' : 'is-min'}`} initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: '100%' }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>
                   <button className="sheet__grip" onClick={() => setSheet((x) => !x)} aria-label={sheet ? 'Réduire' : 'Agrandir'}><span /></button>
-                  <div className="sheet__body">{content}</div>
+                  <div className="sheet__body"><Deferred title={meta.module}>{content}</Deferred></div>
                 </motion.section>
               )}
             </AnimatePresence>
           ) : (
             <AnimatePresence>
-              {here && open && (
+              {open && (
                 <motion.section className={`glass-room glass-room--${meta.view} ${entry === 'full' ? 'glass-room--full' : 'glass-room--wide'}`} style={entry === 'full' && !compact ? { width: panelWidth() } : undefined}
-                  initial={{ opacity: 0, x: compact ? 0 : 60, y: compact ? 40 : 0 }} animate={{ opacity: 1, x: 0, y: 0 }} exit={{ opacity: 0, x: compact ? 0 : 30 }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}>
-                  {content}
+                  initial={{ opacity: 0, x: compact ? 0 : 24, y: compact ? 24 : 0 }} animate={{ opacity: 1, x: 0, y: 0 }} exit={{ opacity: 0, x: compact ? 0 : 30 }} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
+                  <Deferred title={meta.module}>{content}</Deferred>
                 </motion.section>
               )}
             </AnimatePresence>
@@ -264,8 +273,25 @@ function CarPanel({ compact }: { compact: boolean }) {
 }
 
 /* ------------------- HALL, PISCINE, JARDIN (verre) ------------------- */
+/** Squelette aux couleurs du thème : on voit tout de suite où l'on arrive. */
+function Skeleton({ title }: { title?: string }) {
+  return (
+    <div className="skel" aria-busy="true" aria-label="Chargement">
+      {title && <div className="skel__title">{title}</div>}
+      <div className="skel__row" style={{ width: '42%' }} />
+      <div className="skel__card" /><div className="skel__card" /><div className="skel__card skel__card--short" />
+    </div>
+  );
+}
+/** Affiche le squelette le temps d'une image, puis le contenu (l'animation reste fluide, le contenu arrive en < 300 ms). */
+function Deferred({ title, children }: { title?: string; children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => { const r = requestAnimationFrame(() => setReady(true)); return () => cancelAnimationFrame(r); }, []);
+  return ready ? <>{children}</> : <Skeleton title={title} />;
+}
+
 function Glass({ children, fill }: { children: ReactNode; fill?: boolean }) {
-  return <div className={`glass-room__body ${fill ? 'glass-room__body--fill' : ''}`}><Suspense fallback={<p className="muted" style={{ padding: 24 }}>Ouverture…</p>}>{children}</Suspense></div>;
+  return <div className={`glass-room__body ${fill ? 'glass-room__body--fill' : ''}`}><Suspense fallback={<Skeleton />}>{children}</Suspense></div>;
 }
 function Hall() {
   const [tab, setTab] = useState<'msg' | 'notif'>('msg');

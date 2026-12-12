@@ -512,3 +512,22 @@ html.lite .stage__photo, .reduce-motion .stage__photo { transition: none; }
 }
 /* étiquettes : toujours lisibles même sans photo */
 .stage--hub .pin__label { text-shadow: none; }
+
+/* Chantier 3 : squelette de chargement et retour immédiat au toucher */
+.skel { display: grid; gap: 14px; padding: 8px 4px; }
+.skel__title { font-family: var(--font-display, serif); font-size: 1.6rem; color: rgba(255, 255, 255, 0.85); }
+.skel__row, .skel__card { border-radius: 14px; background: linear-gradient(100deg, rgba(255, 255, 255, 0.05) 30%, rgba(255, 255, 255, 0.11) 50%, rgba(255, 255, 255, 0.05) 70%) 0 0 / 300% 100%; animation: skel 1.2s linear infinite; }
+.skel__row { height: 14px; }
+.skel__card { height: 92px; }
+.skel__card--short { height: 56px; width: 70%; }
+@keyframes skel { from { background-position: 100% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel__row, .skel__card { animation: none; } }
+html.lite .skel__row, html.lite .skel__card { animation: none; }
+.pin__btn:active .pin__dot, .pin__btn.is-pressed .pin__dot { transform: scale(0.82); background: radial-gradient(circle, var(--champagne, #e8c690) 0 5px, rgba(232, 198, 144, 0.4) 6px, transparent 14px); }
+.pin__btn:active .pin__label { background: var(--champagne, #e8c690); color: #121418; }
+.pin__dot { transition: transform 0.12s ease; }
+.hub__rooms button, .hub__today button, .shell--world .hub .dock button { transition: transform 0.12s ease, background 0.15s; }
+.hub__rooms button:active, .hub__today button:active, .shell--world .hub .dock button:active { transform: scale(0.97); background: rgba(232, 198, 144, 0.12); }
+/* en quittant la maison, les points disparaissent tout de suite (pas de fondu qui traîne sur la pièce) */
+.pins:not(.is-on) .pin__btn { transition: none; }
+.stage:not(.stage--hub) .pins { display: none; }

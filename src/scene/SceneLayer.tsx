@@ -97,7 +97,7 @@ function Pins({ show }: { show: boolean }) {
         const r = roomByView(h.id)!;
         const x = info[h.id] ?? { text: r.module };
         return (
-          <div key={h.id} ref={stage.pin(h.id)} className={`pin ${hover === h.id ? 'is-hover' : ''} ${h.at[0] > 0.78 ? 'pin--left' : ''}`} style={{ ['--i' as string]: i }}>
+          <div key={h.id} ref={stage.pin(h.id)} className={`pin ${hover === h.id ? 'is-hover' : ''}`} style={{ ['--i' as string]: i }}>
             <button className="pin__btn" onClick={() => openRoom(h.id)} onPointerEnter={() => setHover(h.id)} onPointerLeave={() => setHover((v) => (v === h.id ? null : v))} onFocus={() => setHover(h.id)} onBlur={() => setHover(null)}
               aria-label={`${r.label} — ${x.text}${x.alert ? ` (${x.alert})` : ''}`}>
               <span className={`pin__dot ${x.alert ? 'has-alert' : ''}`}>{x.alert ? <b>{x.alert}</b> : null}</span>

@@ -124,13 +124,21 @@ function attach(p: ReturnType<typeof place>, scene: SceneId) {
     const h = HOTSPOTS.find((x) => x.id === id);
     if (!h || scene !== 'global') { el.style.visibility = 'hidden'; continue; }
     el.style.visibility = 'visible';
-    el.style.transform = `translate3d(${(p.tx + h.at[0] * sx).toFixed(1)}px,${(p.ty + h.at[1] * sy).toFixed(1)}px,0)`;
+    // le point reste toujours dans l'écran, et son étiquette part du côté où il y a la place
+    const M = 18;
+    const x = clamp(p.tx + h.at[0] * sx, M, innerWidth - M), y = clamp(p.ty + h.at[1] * sy, M + 60, innerHeight - M);
+    const lw = (el.querySelector('.pin__label') as HTMLElement | null)?.offsetWidth ?? 0;
+    const left = lw ? x + lw + 24 > innerWidth - 6 && x - lw - 24 >= 6 : h.at[0] > 0.78;
+    el.dataset.side = left ? 'left' : 'right';
+    el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
   }
 }
 function setScene(L: Layer, id: SceneId) {
   if (L.scene === id) return;
   L.scene = id;
+  L.img.classList.remove('is-loaded');
   L.img.src = src(id);
+  if (L.img.complete && L.img.naturalWidth) L.img.classList.add('is-loaded');
   setNightImg(L);
   applyCar(L);
 }
@@ -210,7 +218,7 @@ function cut(id: SceneId, cam = camFor(id)) {
 async function circle(next: SceneId, cam: Cam, from: { pt?: Pt; screen?: [number, number] } = {}) {
   const C = layers![front], N = back();
   const { vw, vh } = base(1);
-  const load = preload(next);
+  const load = Promise.race([preload(next), new Promise<void>((r) => setTimeout(r, 4000))]);
   if (from.pt && C.scene) {
     const c0 = { ...C.cam };
     await tween(520, (t) => { const k = inOut(t); C.cam = { x: lerp(c0.x, from.pt![0], k), y: lerp(c0.y, from.pt![1], k), z: c0.z * lerp(1, 1.9, k) }; write(C); });
@@ -243,7 +251,8 @@ export const stage = {
     const mk = (): Layer => {
       const d = document.createElement('div'); d.className = 'stage__layer';
       const plate = document.createElement('div'); plate.className = 'stage__plate';
-      const img = document.createElement('img'); img.alt = ''; img.draggable = false; img.decoding = 'async';
+      const img = document.createElement('img'); img.alt = ''; img.draggable = false; img.decoding = 'async'; img.className = 'stage__photo';
+      img.onload = () => img.classList.add('is-loaded'); img.onerror = () => img.classList.remove('is-loaded');
       const nightImg = document.createElement('img'); nightImg.alt = ''; nightImg.draggable = false; nightImg.decoding = 'async'; nightImg.className = 'stage__night';
       const car = document.createElement('div'); car.className = 'stage__car';
       const carImg = document.createElement('img'); carImg.alt = ''; carImg.draggable = false; carImg.decoding = 'async';
@@ -305,7 +314,8 @@ export const stage = {
     const scene = sceneOf(view);
     const cam = camFor(scene, view);
     if (!L.scene) {
-      await preload(scene);
+      // on n'attend jamais la photo plus de 2,5 s : le décor de secours s'affiche, la photo arrive par-dessus
+      await Promise.race([preload(scene), new Promise((r) => setTimeout(r, 2500))]);
       if (g !== gen) return;
       cut(scene, view === 'hub' || view === 'panel' ? cam : { ...cam, z: cam.z * 1.12 });
       if (view === 'hub' || view === 'panel' || (await pan(cam, 900))) done();

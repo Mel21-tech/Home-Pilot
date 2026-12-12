@@ -34,7 +34,7 @@
 .pin__btn { position: relative; display: flex; align-items: center; gap: 10px; transform: translate(-13px, -50%); background: none; border: 0; padding: 0; cursor: pointer; color: #fff; text-align: left;
   opacity: 0; transition: opacity 0.6s var(--ease) calc(var(--i) * 70ms), transform 0.6s var(--ease) calc(var(--i) * 70ms); }
 .pins.is-on .pin__btn { opacity: 1; pointer-events: auto; }
-.pin--left .pin__btn { flex-direction: row-reverse; transform: translate(calc(-100% + 13px), -50%); text-align: right; }
+.pin[data-side="left"] .pin__btn { flex-direction: row-reverse; transform: translate(calc(-100% + 13px), -50%); text-align: right; }
 .pin__dot { position: relative; width: 26px; height: 26px; flex: none; border-radius: 50%; background: radial-gradient(circle, #fff 0 4px, rgba(255, 255, 255, 0.28) 5px, transparent 13px); }
 .pin__dot::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.8); animation: ping 2.6s var(--ease) infinite; }
 .pin__card { display: flex; flex-direction: column; padding: 9px 14px 10px; border-radius: 14px; white-space: nowrap; color: #121418;
@@ -304,7 +304,7 @@
  * sur le voisin, tout reste cliquable
  * ===================================================================== */
 .stage--hub .pin__btn { gap: 6px; transform: translate(-13px, -50%); }
-.stage--hub .pin--left .pin__btn { transform: translate(calc(-100% + 13px), -50%); }
+.stage--hub .pin[data-side="left"] .pin__btn { transform: translate(calc(-100% + 13px), -50%); }
 .pin__label { padding: 5px 10px; border-radius: 999px; white-space: nowrap; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
   color: #121418; background: rgba(255, 255, 255, 0.88); box-shadow: 0 6px 20px -8px rgba(0, 0, 0, 0.5); transition: background 0.25s, color 0.25s; }
 .stage.is-night .pin__label { color: #f4ede2; background: rgba(16, 18, 26, 0.84); border: 1px solid rgba(255, 255, 255, 0.12); }
@@ -312,9 +312,9 @@
 .pin.is-hover { z-index: 10; }
 .pin__tip { position: absolute; left: 0; top: 0; transform: translate(-13px, calc(-100% - 14px)); padding: 7px 11px; border-radius: 10px; white-space: nowrap; pointer-events: none;
   font-size: 0.78rem; font-weight: 500; color: #fff; background: rgba(12, 14, 20, 0.92); box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6); opacity: 0; transition: opacity 0.2s, transform 0.25s var(--ease); }
-.pin--left .pin__tip { left: auto; right: 0; transform: translate(13px, calc(-100% - 14px)); }
+.pin[data-side="left"] .pin__tip { left: auto; right: 0; transform: translate(13px, calc(-100% - 14px)); }
 .pins.is-on .pin.is-hover .pin__tip { opacity: 1; transform: translate(-13px, calc(-100% - 18px)); }
-.pins.is-on .pin--left.is-hover .pin__tip { transform: translate(13px, calc(-100% - 18px)); }
+.pins.is-on .pin[data-side="left"].is-hover .pin__tip { transform: translate(13px, calc(-100% - 18px)); }
 @media (max-width: 760px), (max-aspect-ratio: 4/5) { .stage--hub .pin__label, .pin__tip { display: none; } }
 
 /* menu des lieux : une seule ligne compacte, partout */
@@ -497,3 +497,18 @@ html.lite .card, html.lite .sheet, html.lite .glass-room, html.lite .topbar, htm
   .stage--hub .stage__tint { background: linear-gradient(180deg, rgba(4, 6, 10, 0.7) 0, rgba(4, 6, 10, 0.15) calc(64px + env(safe-area-inset-top)), rgba(9, 11, 16, 0) calc(72px + env(safe-area-inset-top)), rgba(9, 11, 16, 0) calc(44px + 61vw + env(safe-area-inset-top)), rgba(9, 11, 16, 0.9) calc(64px + 61vw + env(safe-area-inset-top)), #090b10 calc(76px + 61vw + env(safe-area-inset-top)), #090b10 100%); }
   .shell--world .hub .hub__stage { padding-top: calc(76px + 61vw + env(safe-area-inset-top)); }
 }
+
+/* Décor de secours : tant que la photo n'est pas là (lente ou bloquée), un crépuscule doux au lieu d'un écran noir
+ * (posé sur la plaque, qui a exactement la taille et la place de la photo) */
+.stage__plate { background:
+  radial-gradient(120% 70% at 82% 18%, rgba(255, 196, 120, 0.55), rgba(255, 160, 90, 0) 55%),
+  linear-gradient(180deg, #3a2a2a 0%, #8a5a3c 34%, #c9874f 46%, #4b4a34 58%, #2a3324 78%, #161b16 100%); }
+.stage__photo { opacity: 0; transition: opacity 0.5s ease; }
+.stage__photo.is-loaded { opacity: 1; }
+html.lite .stage__photo, .reduce-motion .stage__photo { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .stage__photo { transition: none; }
+  .pin__btn, .pins.is-on .pin__btn { transition: none !important; }
+}
+/* étiquettes : toujours lisibles même sans photo */
+.stage--hub .pin__label { text-shadow: none; }

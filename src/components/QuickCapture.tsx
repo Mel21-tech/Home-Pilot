@@ -11,9 +11,9 @@ import { F, Modal, toast } from './ui';
 /* Capture rapide : on écrit d'abord, on range ensuite.
  * Réutilise exactement les mêmes écritures (db.create) et les mêmes données que les écrans dédiés. */
 
-export const useCapture = create<{ open: boolean; setOpen: (v: boolean) => void }>((set) => ({ open: false, setOpen: (open) => set({ open }) }));
+export const useCapture = create<{ open: boolean; preset: Kind | null; setOpen: (v: boolean, preset?: Kind) => void }>((set) => ({ open: false, preset: null, setOpen: (open, preset) => set({ open, preset: preset ?? null }) }));
 
-type Kind = 'task' | 'event' | 'expense' | 'note' | 'shopping';
+export type Kind = 'task' | 'event' | 'expense' | 'note' | 'shopping';
 const KINDS: { id: Kind; label: string }[] = [
   { id: 'task', label: 'Tâche' }, { id: 'event', label: 'Événement' }, { id: 'expense', label: 'Dépense' }, { id: 'note', label: 'Note' }, { id: 'shopping', label: 'Course' },
 ];
@@ -66,7 +66,7 @@ const CAT_HINTS: [RegExp, string][] = [
 const guessCat = (s: string) => CAT_HINTS.find(([r]) => r.test(s))?.[1] ?? 'Autre';
 
 export function QuickCaptureHost() {
-  const { open, setOpen } = useCapture();
+  const { open, setOpen, preset } = useCapture();
   // raccourci : touche « N » (hors champ de saisie)
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -76,14 +76,14 @@ export function QuickCaptureHost() {
     };
     addEventListener('keydown', k); return () => removeEventListener('keydown', k);
   }, [setOpen]);
-  return open ? <Capture onClose={() => setOpen(false)} /> : null;
+  return open ? <Capture preset={preset} onClose={() => setOpen(false)} /> : null;
 }
 
-function Capture({ onClose }: { onClose: () => void }) {
+function Capture({ onClose, preset }: { onClose: () => void; preset: Kind | null }) {
   const me = useMe();
   const members = useMembers();
   const [text, setText] = useState('');
-  const [manualKind, setManualKind] = useState<Kind | null>(null); // type choisi à la main
+  const [manualKind, setManualKind] = useState<Kind | null>(preset); // type choisi à la main
   const [edits, setEdits] = useState<Partial<Record<'title' | 'date' | 'time' | 'amount' | 'cat', string>>>({});
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLInputElement>(null);

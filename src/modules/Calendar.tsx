@@ -93,26 +93,57 @@ export function DeadlineList({ list }: { list: ReturnType<typeof useDeadlines> }
 }
 
 function MonthView({ start, cursor, occs, conflicts, onDay, onOpen }: { start: Date; cursor: Date; occs: Occ[]; conflicts: Set<string>; onDay: (d: Date) => void; onOpen: (i: Item<EventData>) => void }) {
+  const members = useMembers();
+  const [sel, setSel] = useState<string>(ymd(new Date()));
   const days = Array.from({ length: 42 }, (_, i) => addDays(start, i));
+  const dayList = (d: Date) => occs.filter((o) => sameDay(o.start, d) || (o.item.data.all_day && o.start <= d && o.end > d));
+  const selDate = days.find((d) => ymd(d) === sel);
+  const selList = selDate ? dayList(selDate) : [];
   return (
-    <div className="month card">
-      {WEEKDAYS.map((w) => <div key={w} className="month__dow">{w}</div>)}
-      {days.map((d) => {
-        const list = occs.filter((o) => sameDay(o.start, d) || (o.item.data.all_day && o.start <= d && o.end > d));
-        const holiday = list.some((o) => o.item.data.category === 'Jours fériés' && o.item.id.startsWith('x:'));
-        return (
-          <div key={ymd(d)} className={`month__day ${d.getMonth() !== cursor.getMonth() ? 'is-out' : ''} ${sameDay(d, new Date()) ? 'is-today' : ''} ${holiday ? 'is-holiday' : ''}`} onClick={() => onDay(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9))}>
-            <span className="month__num">{d.getDate()}</span>
-            {list.slice(0, 3).map((o) => (
-              <div key={occKey(o)} className={`ev-pill ${o.item.id.startsWith('x:') ? 'ev-pill--ext' : ''}`} style={{ ['--c' as string]: o.item.data.color, outline: conflicts.has(occKey(o)) ? '1px solid var(--danger)' : undefined }} onClick={(e) => { e.stopPropagation(); onOpen(o.item); }}>
-                {!o.item.data.all_day && fTime(o.start) + ' '}{o.item.data.title}
-              </div>
-            ))}
-            {list.length > 3 && <span className="month__more">+{list.length - 3}</span>}
-          </div>
-        );
-      })}
-    </div>
+    <>
+      <div className="month card">
+        {WEEKDAYS.map((w) => <div key={w} className="month__dow">{w}</div>)}
+        {days.map((d) => {
+          const list = dayList(d);
+          const holiday = list.some((o) => o.item.data.category === 'Jours fériés' && o.item.id.startsWith('x:'));
+          const own = list.filter((o) => !o.item.id.startsWith('x:'));
+          const load = own.length >= 4 ? 3 : own.length; // charge du jour (événements du foyer)
+          const who = members.filter((m) => own.some((o) => (o.item.data.participants ?? []).includes(m.id)));
+          const key = ymd(d);
+          return (
+            <button type="button" key={key}
+              className={`month__day ${d.getMonth() !== cursor.getMonth() ? 'is-out' : ''} ${sameDay(d, new Date()) ? 'is-today' : ''} ${holiday ? 'is-holiday' : ''} ${sel === key ? 'is-sel' : ''} ${load ? `is-load-${load}` : ''}`}
+              aria-label={`${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}${sameDay(d, new Date()) ? ' (aujourd’hui)' : ''} : ${list.length ? `${list.length} événement${list.length > 1 ? 's' : ''}` : 'rien de prévu'}`}
+              aria-pressed={sel === key}
+              onClick={() => (sel === key ? onDay(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9)) : setSel(key))}>
+              <span className="month__top">
+                <span className="month__num">{d.getDate()}</span>
+                {who.length > 0 && <span className="month__who" aria-hidden>{who.map((m) => <i key={m.id} style={{ background: m.color }} />)}</span>}
+              </span>
+              {list.slice(0, 3).map((o) => (
+                <span key={occKey(o)} className={`ev-pill ${o.item.id.startsWith('x:') ? 'ev-pill--ext' : ''}`} style={{ ['--c' as string]: o.item.data.color, outline: conflicts.has(occKey(o)) ? '1px solid var(--danger)' : undefined }} onClick={(e) => { e.stopPropagation(); onOpen(o.item); }}>
+                  {!o.item.data.all_day && fTime(o.start) + ' '}{o.item.data.title}
+                </span>
+              ))}
+              {list.length > 3 && <span className="month__more">+{list.length - 3}</span>}
+            </button>
+          );
+        })}
+      </div>
+      {members.length > 1 && <div className="month__legend">{members.map((m) => <span key={m.id}><i style={{ background: m.color }} />{m.name.split(' ')[0]}</span>)}<span className="muted">· fond plus doré = journée chargée</span></div>}
+      {selDate && (
+        <section className="card panel month__daypanel">
+          <div className="panel__head"><h3 className="eyebrow">{sameDay(selDate, new Date()) ? 'Aujourd’hui · ' : ''}{selDate.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
+            <button className="btn btn-sm btn-gold" onClick={() => onDay(new Date(selDate.getFullYear(), selDate.getMonth(), selDate.getDate(), 9))}>＋ Ajouter ce jour</button></div>
+          {selList.length ? <div className="list">{selList.map((o) => (
+            <div key={occKey(o)} className="li" onClick={() => onOpen(o.item)} style={{ cursor: 'pointer' }}>
+              <span className="swatch" style={{ background: o.item.data.color }} />
+              <div className="li__main"><strong>{o.item.data.title}</strong><small>{o.item.data.all_day ? 'Toute la journée' : `${fTime(o.start)} – ${fTime(o.end)}`}{o.item.data.location ? ' · ' + o.item.data.location : ''}</small></div>
+            </div>
+          ))}</div> : <p className="muted" style={{ margin: 0 }}>Rien de prévu ce jour-là. Touchez à nouveau le jour ou « Ajouter » pour créer un événement.</p>}
+        </section>
+      )}
+    </>
   );
 }
 

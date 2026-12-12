@@ -531,3 +531,10 @@ html.lite .skel__row, html.lite .skel__card { animation: none; }
 /* en quittant la maison, les points disparaissent tout de suite (pas de fondu qui traîne sur la pièce) */
 .pins:not(.is-on) .pin__btn { transition: none; }
 .stage:not(.stage--hub) .pins { display: none; }
+/* tablette : la barre du haut tient sur une ligne (nom caché, liens resserrés) */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .shell .topbar .me__name { display: none; }
+  .shell .topbar { gap: 10px; padding-left: 14px; padding-right: 14px; }
+  .shell .topbar__nav a { padding: 8px 9px; font-size: 0.8rem; }
+  .shell .topbar__right { gap: 6px; }
+}

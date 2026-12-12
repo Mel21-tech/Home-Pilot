@@ -3,12 +3,26 @@ import { db, useKind, useMe, useMembers, memberName, type Item } from '../lib/da
 import { addDays, addMonths, fDate, fShort, parse, relDay, today, ymd } from '../lib/dates';
 import { computeShares, eur, EXPENSE_CATEGORIES, INCOME_CATEGORIES, splitError, type SplitMode } from '../lib/money';
 import type { BudgetData, ProjectData, RecurringData, SavingData, TransactionData, TripData, VehicleData } from '../lib/types';
+import { useCapture } from '../components/QuickCapture';
 import { confirmDialog, DeleteButton, Empty, F, FileButton, HistoryList, MemberPicker, ModHeader, Modal, Progress, run, Stat, Tabs, Thumb, num } from '../components/ui';
 import { Avatar } from '../components/Avatar';
 
 const PALETTE = ['#e2c497', '#8fb8ff', '#c9a0dc', '#8fc9a7', '#e8a07a', '#f08fa8', '#9fd8d8', '#d8d08f', '#a0a8c9', '#c98f8f', '#8fc9c0', '#b5b5b5', '#e0b0ff', '#7fa0d0'];
 const colorOf = (cat: string) => PALETTE[Math.abs([...cat].reduce((h, c) => h * 31 + c.charCodeAt(0), 7)) % PALETTE.length];
 const month = (d = today()) => d.slice(0, 7);
+/** Premier pas : un écran vide qui explique et propose une seule action évidente. */
+function Starter({ onRec }: { onRec: () => void }) {
+  return (
+    <section className="card panel starter">
+      <span className="starter__glyph" aria-hidden>€</span>
+      <h3 className="display">Votre budget à deux commence ici</h3>
+      <p className="muted">Notez vos dépenses au fil de l’eau : Home Pilot calcule le mois, les catégories et qui doit quoi à qui, sans connexion bancaire.</p>
+      <button className="btn btn-gold starter__cta" onClick={() => useCapture.getState().setOpen(true, 'expense')}>Enregistrer une première dépense</button>
+      <button className="starter__alt" onClick={onRec}>ou commencer par le loyer et les abonnements →</button>
+    </section>
+  );
+}
+
 type Tab = 'overview' | 'tx' | 'recurring' | 'budgets' | 'savings' | 'balance';
 
 export default function FinancePage() {
@@ -24,7 +38,9 @@ export default function FinancePage() {
       <ModHeader eyebrow="Bibliothèque" title="Budget & dépenses" lead="Saisie manuelle, aucune connexion bancaire. Chaque action importante est confirmée."
         actions={<><button className="btn" onClick={() => setEdit({ preset: { type: 'income' } })}>＋ Revenu</button><button className="btn btn-gold" onClick={() => setEdit({ preset: { type: 'expense' } })}>＋ Dépense</button></>} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: 'overview', label: 'Vue d’ensemble' }, { id: 'tx', label: 'Opérations' }, { id: 'recurring', label: 'Récurrents', count: rec.filter((r) => r.data.active).length }, { id: 'budgets', label: 'Budgets', count: budgets.length }, { id: 'savings', label: 'Épargne' }, { id: 'balance', label: 'Équilibre', count: owed }]} />
-      {tab === 'overview' && <Overview tx={tx} rec={rec} budgets={budgets} onOpen={(i) => setEdit({ item: i })} />}
+      {tab === 'overview' && (tx.length || rec.length || budgets.length
+        ? <Overview tx={tx} rec={rec} budgets={budgets} onOpen={(i) => setEdit({ item: i })} />
+        : <Starter onRec={() => setTab('recurring')} />)}
       {tab === 'tx' && <Transactions tx={tx} onOpen={(i) => setEdit({ item: i })} />}
       {tab === 'recurring' && <Recurring rec={rec} />}
       {tab === 'budgets' && <Budgets budgets={budgets} tx={tx} />}
@@ -164,7 +180,8 @@ function Donut({ data }: { data: [string, number][] }) {
 
 function TxList({ list, onOpen, odd }: { list: Item<TransactionData>[]; onOpen: (i: Item<TransactionData>) => void; odd?: Set<string> }) {
   const members = useMembers();
-  if (!list.length) return <Empty title="Aucune opération" text="Ajoutez une dépense ou un revenu avec les boutons en haut." />;
+  const anyTx = useKind<TransactionData>('transaction').length;
+  if (!list.length) return <Empty title={anyTx ? 'Aucune opération ne correspond' : 'Aucune opération pour l’instant'} text="Chaque dépense notée ici alimente le budget, les catégories et l’équilibre entre vous deux." action={!anyTx ? <button className="btn btn-gold" onClick={() => useCapture.getState().setOpen(true, 'expense')}>Enregistrer une dépense</button> : undefined} />;
   return (
     <div className="list">{list.map((t) => {
       const payer = members.find((m) => m.id === (t.data.type === 'settlement' ? t.data.from : t.data.payer));
@@ -300,7 +317,7 @@ function Recurring({ rec }: { rec: Item<RecurringData>[] }) {
           <div className="li__side"><span className={`amount ${r.data.kind === 'revenu' ? 'amount--in' : ''}`}>{eur(r.data.amount)}</span>{r.data.active && <><span className={`tag ${r.data.next < today() ? 'tag--danger' : ''}`}>{relDay(r.data.next)}</span><button className="btn btn-sm" onClick={() => pay(r)}>{r.data.kind === 'revenu' ? 'Reçu' : 'Payé'}</button></>}</div>
         </div>
       ))}</div>
-      {!rec.length && <Empty title="Aucune dépense récurrente" text="Loyer, électricité, box, streaming… Home Pilot calcule le total mensuel et les échéances." />}
+      {!rec.length && <Empty title="Aucune dépense récurrente" text="Loyer, électricité, box, streaming… Home Pilot calcule le total mensuel et vous prévient avant chaque échéance." action={<button className="btn btn-gold" onClick={() => setOpen('new')}>Ajouter un loyer ou un abonnement</button>} />}
       {open && <RecModal item={open === 'new' ? undefined : open} onClose={() => setOpen(null)} />}
     </section>
   );
@@ -354,7 +371,7 @@ function Budgets({ budgets, tx }: { budgets: Item<BudgetData>[]; tx: Item<Transa
           </div>
         );
       })}</div>
-      {!budgets.length && <Empty title="Aucun budget" text="Fixez une enveloppe par catégorie : une alerte apparaît à 80 % puis en cas de dépassement." />}
+      {!budgets.length && <Empty title="Aucun budget" text="Fixez une enveloppe par catégorie juste en dessous : une alerte apparaît à 80 % puis en cas de dépassement." />}
       <div className="checklist__add" style={{ flexWrap: 'wrap', marginTop: 14 }}>
         <select className="input" value={cat} onChange={(e) => setCat(e.target.value)}>{EXPENSE_CATEGORIES.filter((c) => !budgets.some((b) => b.data.category === c)).map((c) => <option key={c}>{c}</option>)}</select>
         <input className="input" inputMode="decimal" placeholder="Montant / mois" value={amt} onChange={(e) => setAmt(e.target.value)} style={{ flex: '0 1 160px' }} />
@@ -372,6 +389,7 @@ function Savings() {
   const [add, setAdd] = useState<Record<string, string>>({});
   return (
     <div className="cards">
+      {!goals.length && <div className="card panel"><Empty title="Aucun objectif d’épargne" text="Un voyage, un apport, un coussin de sécurité : fixez un montant, Home Pilot suit vos versements et le rythme à tenir." /></div>}
       {goals.map((g) => {
         const saved = g.data.contributions.reduce((s, c) => s + c.amount, 0);
         const months = g.data.deadline ? Math.max(1, Math.round((parse(g.data.deadline).getTime() - Date.now()) / (30.4 * 86400000))) : null;

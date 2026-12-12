@@ -34,7 +34,7 @@ export default function AdminPage() {
       <ModHeader eyebrow="Bureau" title="Administration & documents" lead="Contrats, assurances, factures et démarches, classés et datés." />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: 'docs', label: 'Bibliothèque' }, { id: 'deadlines', label: 'Échéances', count: deadlines.filter((d) => d.days <= 30).length }, { id: 'procedures', label: 'Démarches', count: procedures.filter((p) => p.data.status !== 'terminée').length }, { id: 'warranty', label: 'Garanties' }]} />
       {tab === 'docs' && <Library />}
-      {tab === 'deadlines' && <section className="card panel">{deadlines.length ? <DeadlineList list={deadlines} /> : <Empty title="Aucune échéance dans les 4 prochains mois" text="Les dates d’expiration des documents, factures récurrentes, contrôles techniques et démarches apparaissent ici." />}</section>}
+      {tab === 'deadlines' && <section className="card panel">{deadlines.length ? <DeadlineList list={deadlines} /> : <Empty title="Aucune échéance dans les 4 prochains mois" text="Ajoutez une date d’expiration à un document (passeport, assurance…) : elle apparaîtra ici et sur l’accueil avant qu’il soit trop tard." action={<button className="btn btn-gold" onClick={() => setTab('docs')}>Importer un document</button>} />}</section>}
       {tab === 'procedures' && <Procedures list={procedures} />}
       {tab === 'warranty' && <Warranties />}
     </div>
@@ -55,7 +55,7 @@ function Library() {
     (!q || `${d.data.title} ${d.data.notes ?? ''} ${d.data.tags?.join(' ') ?? ''} ${d.data.file.name}`.toLowerCase().includes(q.toLowerCase()))), [docs, folder, cat, q]);
 
   return (
-    <div className="grid-3" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,3fr)', alignItems: 'start' }}>
+    <div className="grid-3 docs-layout" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,3fr)', alignItems: 'start' }}>
       <aside className="card panel">
         <h3 className="eyebrow">Dossiers</h3>
         <div className="list">
@@ -84,7 +84,9 @@ function Library() {
             <div className="li__main"><strong>{d.data.favorite ? '★ ' : ''}{d.data.title}</strong><small>{d.data.category} · {fDate(d.created_at.slice(0, 10))}{d.data.versions.length > 1 ? ` · v${d.data.versions.length}` : ''}</small></div>
             <div className="li__side">{d.data.expires && <span className={`tag ${d.data.expires < today() ? 'tag--danger' : d.data.expires <= addMonthsStr(1) ? 'tag--gold' : ''}`}>expire {relDay(d.data.expires)}</span>}</div>
           </div>
-        ))}</div> : <Empty title={docs.length ? 'Aucun document ne correspond' : 'Votre bibliothèque est vide'} text="Importez un PDF ou une photo : la catégorie est proposée automatiquement d’après le nom du fichier." />}
+        ))}</div> : docs.length ? <Empty title="Aucun document ne correspond" text="Essayez un autre mot ou une autre catégorie." />
+          : <Empty title="Rangez vos papiers une fois pour toutes" text="Importez un PDF ou une photo (bail, assurance, carte grise…) : la catégorie est proposée d’après le nom du fichier, et une date d’expiration vous prévient à temps."
+            action={<FileButton className="btn btn-gold" label="Importer un premier document" multiple folder="documents" onFiles={(fs) => setOpen({ files: fs })} />} />}
       </section>
       {open && ('files' in open ? <ImportModal files={open.files} folder={typeof folder === 'string' && !['all', 'fav', 'expiring'].includes(folder) ? folder : null} onClose={() => setOpen(null)} /> : <DocModal item={open} onClose={() => setOpen(null)} />)}
     </div>

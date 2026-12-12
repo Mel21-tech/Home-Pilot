@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
-import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, MotionGlobalConfig, motion } from 'framer-motion';
 import { startPerfWatch, usePerf } from './lib/perf';
 import { useAuth } from './lib/auth';
 import { refreshPush } from './lib/notifications';
@@ -42,6 +42,14 @@ export default function App() {
   const { user, ready, init } = useAuth();
   const lite = usePerf((s) => s.lite);
   useEffect(() => { startPerfWatch(); }, []);
+  // animations désactivées (réglage du téléphone, choix dans Home Pilot ou mode économie) : tout s'affiche immédiatement
+  useEffect(() => {
+    const mq = matchMedia('(prefers-reduced-motion: reduce)');
+    const apply = () => { MotionGlobalConfig.skipAnimations = mq.matches || lite || document.documentElement.dataset.reduceMotion === 'true'; };
+    apply(); mq.addEventListener?.('change', apply);
+    const mo = new MutationObserver(apply); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-reduce-motion'] });
+    return () => { mq.removeEventListener?.('change', apply); mo.disconnect(); };
+  }, [lite]);
   useEffect(() => { if (user) refreshPush(); }, [user?.id]);
   // pièces préchargées en arrière-plan : entrer dans une pièce n'attend plus le réseau
   useEffect(() => { if (user) { const t = setTimeout(() => import('./pages/Rooms').then((m) => m.preloadRooms()).catch(() => {}), 1200); return () => clearTimeout(t); } }, [user?.id]);

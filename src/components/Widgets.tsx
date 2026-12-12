@@ -66,7 +66,7 @@ export function WidgetBoard() {
             <motion.article
               layout key={w.id}
               className={`card widget widget--${w.size} ${w.hidden ? 'is-hidden' : ''} ${drag === w.id ? 'is-drag' : ''}`}
-              initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-40px' }}
+              initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.12 } }} transition={{ duration: 0.6, delay: (i % 4) * 0.06, ease: [0.22, 1, 0.36, 1] }}
               draggable={edit}
               onDragStart={() => setDrag(w.id)} onDragEnd={() => setDrag(null)}

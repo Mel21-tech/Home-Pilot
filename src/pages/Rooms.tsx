@@ -78,9 +78,9 @@ export default function Room() {
     setOpen(false);
     if (!here) return;
     if (entry === 'car') { setOpen(true); return; }
-    let live = true;
-    stage.room('focus').then(() => { if (live) setOpen(true); });
-    return () => { live = false; };
+    // les widgets suivent la caméra image par image : ils s'affichent dès l'arrivée, pendant le zoom sur le décor
+    setOpen(true);
+    stage.room('focus');
   }, [here, entry, onDecor]); // eslint-disable-line react-hooks/exhaustive-deps
   // arrivé dans la pièce : la photo se décale à côté du panneau (grand écran) ou se cadre (téléphone)
   useEffect(() => {

@@ -55,12 +55,28 @@ export function SceneLayer() {
     nav(r.route);
   };
 
+  // Défilement de l'accueil : sur téléphone la maison (et ses points) défile avec la page ;
+  // sur grand écran, les points s'effacent dès qu'on descend vers le tableau de bord (jamais en surimpression sur les cartes)
+  const outerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = outerRef.current; if (!el) return;
+    if (view !== 'hub') { el.style.removeProperty('--sy'); el.classList.remove('is-scrolled'); return; }
+    let raf = 0;
+    const f = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
+      const compact = innerWidth < 760 || innerWidth / innerHeight < 0.8;
+      el.style.setProperty('--sy', String(compact ? Math.round(scrollY) : 0));
+      el.classList.toggle('is-scrolled', !compact && scrollY > 60);
+    }); };
+    f(); addEventListener('scroll', f, { passive: true }); addEventListener('resize', f);
+    return () => { cancelAnimationFrame(raf); removeEventListener('scroll', f); removeEventListener('resize', f); el.style.removeProperty('--sy'); el.classList.remove('is-scrolled'); };
+  }, [view]);
+
   // Téléphone : glisser pour parcourir la vue globale et le hall
   const drag = useRef<{ x: number } | null>(null);
   const canDrag = view === 'hall' && arrived === view;
 
   return (
-    <div className={`stage stage--${view} ${night ? 'is-night' : ''}`}
+    <div ref={outerRef} className={`stage stage--${view} ${night ? 'is-night' : ''}`}
       onPointerDown={(e) => { if (canDrag && e.pointerType !== 'mouse') drag.current = { x: e.clientX }; }}
       onPointerMove={(e) => { if (drag.current) { stage.drag(e.clientX - drag.current.x); drag.current.x = e.clientX; } }}
       onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>

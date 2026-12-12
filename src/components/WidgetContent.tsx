@@ -121,7 +121,10 @@ function Program() {
   const me = useMe();
   const nav = useNavigate();
   const occ = useUpcoming(1).filter((o) => sameDay(o.start, new Date()) && (!o.item.data.participants?.length || o.item.data.participants.includes(me.id)));
-  const tasks = useKind<TaskData>('task').filter((t) => !t.data.done && (!t.data.assignee || t.data.assignee === me.id) && t.data.due && t.data.due <= today());
+  // même périmètre que le résumé et le badge Cuisine : toutes les tâches du foyer
+  const allTasks = useKind<TaskData>('task');
+  const tasks = allTasks.filter((t) => !t.data.done && t.data.due && t.data.due <= today());
+  const sum = taskSummary(allTasks);
   const high = useNotifications().filter((n) => n.priority === 'high' && !n.done && !n.archived && n.category !== 'calendrier' && n.category !== 'tâches');
   type Row = { k: string; when: string; label: string; tone?: string; route: string; sort: number };
   const rows: Row[] = [
@@ -133,7 +136,7 @@ function Program() {
   return (
     <div className="w-list">
       {rows.length ? rows.slice(0, 6).map((r) => <div key={r.k} className="w-line" onClick={(e) => { e.stopPropagation(); nav(r.route); }}><span className={`tag ${r.tone ?? ''}`}>{r.when}</span><strong>{r.label}</strong></div>)
-        : <p className="muted" style={{ margin: 0 }}>Journée libre : rien d’urgent ni de prévu.</p>}
+        : <p className="muted" style={{ margin: 0 }}>{sum.late || sum.dueToday ? `${taskSummaryText(sum).replace(/^./, (c) => c.toUpperCase())}.` : 'Journée libre : rien d’urgent ni de prévu.'}</p>}
       <button className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={(e) => { e.stopPropagation(); askAssistant('Propose-moi un programme pour aujourd’hui, en hiérarchisant les priorités.'); }}>Programme détaillé par l’assistant</button>
     </div>
   );

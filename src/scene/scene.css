@@ -538,3 +538,18 @@ html.lite .skel__row, html.lite .skel__card { animation: none; }
   .shell .topbar__nav a { padding: 8px 9px; font-size: 0.8rem; }
   .shell .topbar__right { gap: 6px; }
 }
+
+/* Accueil : rien de fixe en surimpression pendant le défilement */
+.stage--hub .stage__layers, .stage--hub .pins, .stage--hub .stage__tint { transform: translate3d(0, calc(var(--sy, 0) * -1px), 0); }
+.stage--hub .stage__tint { bottom: calc(var(--sy, 0) * -1px); }
+.stage--hub.is-scrolled .pins { opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0s 0.2s; }
+.stage--hub .pins { transition: opacity 0.2s; }
+/* Pastilles sous la salutation : 2 × 2, entièrement visibles (plus de rangée coupée à droite) */
+@media (max-width: 760px) {
+  .shell--world .hub .hub__today { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px !important; overflow: visible; margin: 0; padding: 0; scroll-snap-type: none; }
+  .shell--world .hub .hub__today button { min-width: 0; padding: 10px 11px; gap: 9px; }
+  .shell--world .hub .hub__today button .hub__today-ico { width: 30px; height: 30px; flex: none; }
+  .shell--world .hub .hub__today small { font-size: 0.56rem; letter-spacing: 0.1em; }
+  .shell--world .hub .hub__today strong { font-size: 0.8rem; }
+  .stage.stage--hub { background-color: #090b10; }
+}

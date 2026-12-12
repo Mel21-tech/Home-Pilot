@@ -309,6 +309,8 @@ export const stage = {
     const L = layers[front];
     useScene.setState({ busy: true, arrived: null });
     const done = () => { if (g === gen) { useScene.setState({ busy: false, arrived: view }); tick(); } };
+    // filet de sécurité : quoi qu'il arrive (photo lente, animation bloquée), on est « arrivé » au bout de 3 s
+    setTimeout(() => { if (g === gen && useScene.getState().arrived !== view) { useScene.setState({ busy: false, arrived: view }); tick(); } }, 3000);
     const o = origin; origin = null;
     roomMode = 'overview';
     const scene = sceneOf(view);
@@ -335,7 +337,7 @@ export const stage = {
     roomMode = mode; dockPx = px;
     const L = layers[front]; if (!L.scene) return;
     const g = ++gen; useScene.setState({ busy: true });
-    const ok = await pan(camFor(L.scene), mode === 'focus' ? 750 : 800);
+    const ok = await pan(camFor(L.scene), mode === 'focus' ? 550 : 800);
     if (ok && g === gen) { useScene.setState({ busy: false }); tick(); }
   },
   /** Plans de la voiture (VANTA R) : profil, roue avant, face avant, style. */

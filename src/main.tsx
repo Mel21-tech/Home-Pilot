@@ -1,3 +1,4 @@
+import './rafGuard'; // en premier : garantit que les animations avancent toujours
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';

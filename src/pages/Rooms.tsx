@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useCapture } from '../components/QuickCapture';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useKind, useMe, type Item } from '../lib/data';
@@ -97,6 +98,7 @@ export default function Room() {
         <motion.header className="room__hero" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0, transition: { duration: 0.2 } }}>
           <button className="room__back" onClick={() => nav('/')} aria-label="Retour à la maison">←</button>
           <div><span className="eyebrow">{meta.label}</span><strong className="display">{meta.module}</strong></div>
+          <button className="room__full room__add" onClick={() => useCapture.getState().setOpen(true)} aria-label="Capture rapide">＋</button>
           {meta.full && entry !== 'full' && <Link className="room__full" to={meta.full} aria-label={meta.fullLabel}>↗</Link>}
         </motion.header>
       )}

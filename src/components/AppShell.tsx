@@ -8,6 +8,7 @@ import { Assistant } from './Assistant';
 import { Avatar } from './Avatar';
 import { ConfirmHost, ToastHost, toast } from './ui';
 import { SearchHost, useSearch } from './Search';
+import { QuickCaptureHost, useCapture } from './QuickCapture';
 import { RecoveryModal, SyncBadge, useOnlineToasts } from './Sync';
 import { unreadCount, useAutomationRunner, useNotifications, useNotifPrefs, useSystemNotifications } from '../lib/notifications';
 import { onRemote, useData } from '../lib/data';
@@ -77,6 +78,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <div className="topbar__right">
           <SyncBadge />
+          <button className="icon-btn icon-btn--add" onClick={() => useCapture.getState().setOpen(true)} aria-label="Capture rapide (N)" title="Ajouter vite (N)"><Icon d="M12 5v14M5 12h14" size={20} /></button>
           <button className="icon-btn" onClick={() => useSearch.getState().setOpen(true)} aria-label="Rechercher (Ctrl+K)" title="Rechercher (Ctrl+K)"><Icon d="M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM20 20l-4-4" size={18} /></button>
           <button className="me" onClick={() => setMenu((v) => !v)} aria-expanded={menu}>
             {user && <Avatar user={user} size={34} />}
@@ -113,6 +115,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <ConfirmHost />
       <ToastHost />
       <SearchHost />
+      <QuickCaptureHost />
       <RecoveryModal />
       <RevealHost />
     </div>

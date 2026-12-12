@@ -50,18 +50,19 @@ export function ConfirmHost() {
 }
 
 /* ---------------- Notifications éphémères ---------------- */
-const useToast = create<{ list: { id: number; text: string; kind: 'ok' | 'err' }[] }>(() => ({ list: [] }));
-export function toast(text: string, kind: 'ok' | 'err' = 'ok') {
+type ToastAction = { label: string; to: string };
+const useToast = create<{ list: { id: number; text: string; kind: 'ok' | 'err'; action?: ToastAction }[] }>(() => ({ list: [] }));
+export function toast(text: string, kind: 'ok' | 'err' = 'ok', action?: ToastAction) {
   const id = Date.now() + Math.random();
-  useToast.setState((s) => ({ list: [...s.list, { id, text, kind }] }));
-  setTimeout(() => useToast.setState((s) => ({ list: s.list.filter((t) => t.id !== id) })), 3600);
+  useToast.setState((s) => ({ list: [...s.list, { id, text, kind, action }] }));
+  setTimeout(() => useToast.setState((s) => ({ list: s.list.filter((t) => t.id !== id) })), action ? 5500 : 3600);
 }
 export function ToastHost() {
   const list = useToast((s) => s.list);
   return (
     <div className="toasts" aria-live="polite">
       <AnimatePresence>{list.map((t) => (
-        <motion.div key={t.id} className={`toast toast--${t.kind}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }}>{t.text}</motion.div>
+        <motion.div key={t.id} className={`toast toast--${t.kind}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }}>{t.text}{t.action && <button className="toast__act" onClick={() => { location.hash = `#${t.action!.to}`; useToast.setState((s) => ({ list: s.list.filter((x) => x.id !== t.id) })); }}>{t.action.label}</button>}</motion.div>
       ))}</AnimatePresence>
     </div>
   );
